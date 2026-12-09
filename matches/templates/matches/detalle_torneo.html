@@ -400,14 +400,11 @@
                             </button>
                         </form>
 
-                        <!-- 3. Generar Cruces Eliminatorios -->
-                        <form method="POST" action="{% url 'generar_cruces_eliminatorios' torneo.id %}">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-dark w-100 py-2.5 fw-bold text-uppercase fs-8 text-start d-flex justify-content-between align-items-center" data-confirm="¿Generar las llaves de eliminatorias directas basadas en las posiciones de los grupos?">
-                                <span><i class="fa-solid fa-sitemap me-2"></i>3. Generar Cruces Eliminatorios</span>
-                                <i class="fa-solid fa-chevron-right fs-9"></i>
-                            </button>
-                        </form>
+                        <!-- 3. Configurar y Generar Cruces Eliminatorios Personalizables -->
+                        <a href="{% url 'generar_cruces_eliminatorios' torneo.id %}" class="btn btn-dark w-100 py-2.5 fw-bold text-uppercase fs-8 text-start d-flex justify-content-between align-items-center text-decoration-none">
+                            <span><i class="fa-solid fa-sitemap me-2"></i>3. Configurar Cruces Eliminatorios</span>
+                            <i class="fa-solid fa-chevron-right fs-9"></i>
+                        </a>
 
                         <button type="button" class="btn btn-light w-100 py-2 text-secondary border fs-8 mt-2" data-bs-toggle="modal" data-bs-target="#modalGrupoFixture">
                             <i class="fa-solid fa-plus me-1.5 text-primary"></i>Crear Fixture Manual por Grupo

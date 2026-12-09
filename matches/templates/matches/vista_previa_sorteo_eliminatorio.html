@@ -22,7 +22,12 @@
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{% url 'configurar_sorteo_eliminatorio_view' torneo.id %}?modo=manual" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold fs-8 shadow-sm">
+                <i class="fa-solid fa-pen-to-square me-1"></i>Personalizar / Editar Cruces
+            </a>
+
+            {% if preview.modo != 'manual' %}
             <form method="POST" action="{% url 'vista_previa_sorteo_view' torneo.id %}" class="d-inline">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="repetir">
@@ -30,6 +35,7 @@
                     <i class="fa-solid fa-rotate me-1"></i>Repetir Sorteo
                 </button>
             </form>
+            {% endif %}
             
             <form method="POST" action="{% url 'confirmar_cuadro_view' torneo.id %}" class="d-inline">
                 {% csrf_token %}
@@ -66,9 +72,9 @@
                         <!-- Local -->
                         <div class="d-flex align-items-center justify-content-between bg-light p-2.5 rounded-3 border mb-2">
                             <div>
-                                <span class="badge bg-secondary-subtle text-secondary me-1">Local</span>
+                                <span class="badge bg-primary-subtle text-primary me-1">Local</span>
                                 <span class="fw-bold text-dark fs-8">{{ ll.local.nombre }}</span>
-                                <div class="text-muted fs-9">Grupo {{ ll.local.grupo }} (Bombo {{ ll.local.bombo }})</div>
+                                <div class="text-muted fs-9">{{ ll.local.posicion }}° {{ ll.local.grupo }} (Bombo {{ ll.local.bombo }})</div>
                             </div>
                         </div>
                         <div class="text-center my-1 text-muted fs-9 font-normal">VS</div>
@@ -77,7 +83,7 @@
                             <div>
                                 <span class="badge bg-secondary-subtle text-secondary me-1">Visitante</span>
                                 <span class="fw-bold text-dark fs-8">{{ ll.visitante.nombre }}</span>
-                                <div class="text-muted fs-9">Grupo {{ ll.visitante.grupo }} (Bombo {{ ll.visitante.bombo }})</div>
+                                <div class="text-muted fs-9">{{ ll.visitante.posicion }}° {{ ll.visitante.grupo }} (Bombo {{ ll.visitante.bombo }})</div>
                             </div>
                         </div>
                     {% endif %}

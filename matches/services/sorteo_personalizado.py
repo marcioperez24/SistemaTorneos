@@ -380,6 +380,102 @@ def generar_sorteo_eliminatorio(torneo, organizacion, usuario, params):
         'num_byes': num_byes,
         'semilla': semilla,
         'formato': formato,
+        'modo': 'automatico',
+        'llaves': llaves_vista_previa,
+        'params': params,
+    }
+
+
+def construir_cruces_manuales(torneo, organizacion, usuario, cruces_manuales, params):
+    """
+    Construye y valida la vista previa de cruces eliminatorios definidos manualmente
+    por el organizador (eligiendo grupo y posición / equipo para cada llave).
+    """
+    clasificados = list(
+        ClasificadoTorneo.objects.filter(torneo=torneo, activo=True)
+        .select_related('equipo', 'grupo')
+        .order_by('grupo__orden', 'grupo__id', 'posicion_grupo')
+    )
+
+    if not clasificados:
+        raise ValidationError("No existen clasificados definitivos confirmados para este torneo.")
+
+    if not cruces_manuales:
+        raise ValidationError("Debes configurar al menos un encuentro eliminatorio.")
+
+    clas_map = {c.id: c for c in clasificados}
+    usados = set()
+    llaves_vista_previa = []
+    num_byes = 0
+
+    fases_validas = {'dieciseisavos', 'octavos', 'cuartos', 'semifinal', 'final'}
+    fase_param = params.get('fase_inicial')
+    fase_auto, _, _ = _calcular_fase_y_byes(len(clasificados))
+    fase_inicial = fase_param if fase_param in fases_validas else fase_auto
+    formato = params.get('formato', 'partido_unico')
+
+    for idx, item in enumerate(cruces_manuales, start=1):
+        local_id = item.get('local_id')
+        visitante_id = item.get('visitante_id')
+        es_bye = bool(item.get('es_bye', False))
+
+        try:
+            local_id = int(local_id) if local_id not in (None, '', 'null') else None
+        except (ValueError, TypeError):
+            raise ValidationError(f"Llave #{idx}: equipo local inválido.")
+
+        try:
+            visitante_id = int(visitante_id) if visitante_id not in (None, '', 'null', 'BYE') else None
+        except (ValueError, TypeError):
+            raise ValidationError(f"Llave #{idx}: equipo visitante inválido.")
+
+        if not local_id or local_id not in clas_map:
+            raise ValidationError(f"Llave #{idx}: debes seleccionar un equipo local válido.")
+
+        local_obj = clas_map[local_id]
+        if local_id in usados:
+            raise ValidationError(f"El equipo '{local_obj.equipo.nombre}' está asignado en más de una llave.")
+        usados.add(local_id)
+
+        vis_obj = None
+        if es_bye or visitante_id is None:
+            es_bye = True
+            num_byes += 1
+        else:
+            if visitante_id not in clas_map:
+                raise ValidationError(f"Llave #{idx}: debes seleccionar un equipo visitante válido o marcar Pase Directo (BYE).")
+            if visitante_id == local_id:
+                raise ValidationError(f"Llave #{idx}: '{local_obj.equipo.nombre}' no puede enfrentarse contra sí mismo.")
+            vis_obj = clas_map[visitante_id]
+            if visitante_id in usados:
+                raise ValidationError(f"El equipo '{vis_obj.equipo.nombre}' está asignado en más de una llave.")
+            usados.add(visitante_id)
+
+        llaves_vista_previa.append({
+            'numero_llave': idx,
+            'fase': fase_inicial,
+            'local': local_obj,
+            'visitante': vis_obj,
+            'es_bye': es_bye,
+            'formato': formato,
+        })
+
+    faltantes = [c.equipo.nombre for c in clasificados if c.id not in usados]
+    if faltantes:
+        raise ValidationError(
+            f"Faltan asignar {len(faltantes)} equipo(s) clasificado(s): {', '.join(faltantes)}."
+        )
+
+    return {
+        'torneo': torneo,
+        'fase_inicial': fase_inicial,
+        'fase_display': dict(Partido.FASE_CHOICES).get(fase_inicial, fase_inicial),
+        'total_clasificados': len(clasificados),
+        'num_llaves': len(llaves_vista_previa),
+        'num_byes': num_byes,
+        'semilla': 'MANUAL',
+        'formato': formato,
+        'modo': 'manual',
         'llaves': llaves_vista_previa,
         'params': params,
     }

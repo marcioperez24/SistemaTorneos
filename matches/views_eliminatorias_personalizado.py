@@ -1,3 +1,4 @@
+import json
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, Http404, JsonResponse
@@ -15,6 +16,8 @@ from matches.services.sorteo_personalizado import (
     resolver_empate_administrativo,
     reabrir_clasificacion_definitiva,
     generar_sorteo_eliminatorio,
+    construir_cruces_manuales,
+    _calcular_fase_y_byes,
     confirmar_y_crear_cuadro_eliminatorio
 )
 from matches.services.eliminatorias_personalizado import (
@@ -126,35 +129,55 @@ def reabrir_clasificacion_view(request, torneo_id):
 @login_required
 def configurar_sorteo_eliminatorio_view(request, torneo_id):
     """
-    Formulario de configuración del sorteo o asignación de cruces eliminatorios.
+    Formulario de configuración del sorteo automático o armado manual de cruces eliminatorios
+    eligiendo Grupo y Posición para cada encuentro.
     """
     torneo = get_object_or_404(Torneo, id=torneo_id, organizacion=request.organizacion, tipo='personalizado')
-    clasificados = list(ClasificadoTorneo.objects.filter(torneo=torneo, activo=True).select_related('equipo', 'grupo'))
+    clasificados = list(
+        ClasificadoTorneo.objects.filter(torneo=torneo, activo=True)
+        .select_related('equipo', 'grupo')
+        .order_by('grupo__orden', 'grupo__id', 'posicion_grupo')
+    )
 
     if not clasificados:
         messages.warning(request, "Primero debes confirmar los clasificados del torneo.")
         return redirect('confirmar_clasificados_view', torneo_id=torneo.id)
 
+    fase_sugerida, num_llaves_sugeridas, num_byes_sugeridos = _calcular_fase_y_byes(len(clasificados))
+
     if request.method == 'POST':
+        modo = request.POST.get('modo', 'automatico')
         params = {
+            'modo': modo,
             'formato': request.POST.get('formato', 'partido_unico'),
+            'fase_inicial': request.POST.get('fase_inicial', fase_sugerida),
             'evitar_mismo_grupo': request.POST.get('evitar_mismo_grupo') == '1',
             'evitar_mismo_sector': request.POST.get('evitar_mismo_sector') == '1',
             'sortear_localia': request.POST.get('sortear_localia') == '1',
             'semilla': request.POST.get('semilla', str(timezone.now().timestamp())),
             'fecha_inicial': request.POST.get('fecha_inicial', timezone.now().strftime('%Y-%m-%d')),
             'hora_inicial': request.POST.get('hora_inicial', '14:00'),
-            'intervalo_dias': int(request.POST.get('intervalo_dias', 7)),
+            'intervalo_dias': int(request.POST.get('intervalo_dias', 7) or 7),
             'estadio': request.POST.get('estadio', 'Estadio Principal'),
         }
 
         try:
-            preview = generar_sorteo_eliminatorio(torneo, request.organizacion, request.user, params)
-            
+            if modo == 'manual':
+                cruces_raw = request.POST.get('cruces_json', '[]')
+                cruces_manuales = json.loads(cruces_raw)
+                preview = construir_cruces_manuales(
+                    torneo, request.organizacion, request.user, cruces_manuales, params
+                )
+            else:
+                preview = generar_sorteo_eliminatorio(torneo, request.organizacion, request.user, params)
+
             # Guardar en sesión datos serializables
             session_preview = {
+                'modo': preview.get('modo', modo),
                 'fase_inicial': preview['fase_inicial'],
                 'fase_display': preview['fase_display'],
+                'num_llaves': preview['num_llaves'],
+                'num_byes': preview['num_byes'],
                 'formato': preview['formato'],
                 'fecha_inicial': params['fecha_inicial'],
                 'hora_inicial': params['hora_inicial'],
@@ -166,8 +189,24 @@ def configurar_sorteo_eliminatorio_view(request, torneo_id):
                         'numero_llave': item['numero_llave'],
                         'fase': item['fase'],
                         'es_bye': item['es_bye'],
-                        'local': {'id': item['local'].id, 'nombre': item['local'].equipo.nombre, 'grupo': item['local'].grupo.nombre, 'posicion': item['local'].posicion_grupo, 'bombo': item['local'].bombo} if item['local'] else None,
-                        'visitante': {'id': item['visitante'].id, 'nombre': item['visitante'].equipo.nombre, 'grupo': item['visitante'].grupo.nombre, 'posicion': item['visitante'].posicion_grupo, 'bombo': item['visitante'].bombo} if item['visitante'] else None,
+                        'local': {
+                            'id': item['local'].id,
+                            'nombre': item['local'].equipo.nombre,
+                            'grupo': item['local'].grupo.nombre,
+                            'grupo_id': item['local'].grupo_id,
+                            'posicion': item['local'].posicion_grupo,
+                            'bombo': item['local'].bombo,
+                            'puntos': item['local'].puntos,
+                        } if item['local'] else None,
+                        'visitante': {
+                            'id': item['visitante'].id,
+                            'nombre': item['visitante'].equipo.nombre,
+                            'grupo': item['visitante'].grupo.nombre,
+                            'grupo_id': item['visitante'].grupo_id,
+                            'posicion': item['visitante'].posicion_grupo,
+                            'bombo': item['visitante'].bombo,
+                            'puntos': item['visitante'].puntos,
+                        } if item['visitante'] else None,
                     }
                     for item in preview['llaves']
                 ]
@@ -175,12 +214,62 @@ def configurar_sorteo_eliminatorio_view(request, torneo_id):
             request.session['preview_sorteo_data'] = session_preview
             return redirect('vista_previa_sorteo_view', torneo_id=torneo.id)
         except Exception as e:
-            messages.error(request, f"Error al generar sorteo: {str(e)}")
+            messages.error(request, f"Error al configurar cruces: {str(e)}")
+
+    # Preparar estructura JSON de grupos y clasificados para el selector interactivo (Grupo -> Posición -> Equipo)
+    grupos_map = {}
+    clasificados_data = []
+    for c in clasificados:
+        g_id = c.grupo_id
+        if g_id not in grupos_map:
+            grupos_map[g_id] = {
+                'id': g_id,
+                'nombre': c.grupo.nombre,
+                'sector': c.grupo.sector or '',
+                'clasificados': []
+            }
+        entry = {
+            'id': c.id,
+            'equipo_id': c.equipo_id,
+            'nombre': c.equipo.nombre,
+            'grupo_id': g_id,
+            'grupo_nombre': c.grupo.nombre,
+            'posicion': c.posicion_grupo,
+            'bombo': c.bombo,
+            'puntos': c.puntos,
+            'dg': c.diferencia_goles,
+        }
+        grupos_map[g_id]['clasificados'].append(entry)
+        clasificados_data.append(entry)
+
+    # Si viene desde Vista Previa para editar manualmente
+    preview_sesion = request.session.get('preview_sorteo_data')
+    llaves_iniciales = []
+    modo_inicial = request.GET.get('modo', 'manual')
+    if preview_sesion and preview_sesion.get('llaves'):
+        for ll in preview_sesion['llaves']:
+            loc = ll.get('local')
+            vis = ll.get('visitante')
+            llaves_iniciales.append({
+                'local_id': loc['id'] if loc else None,
+                'visitante_id': vis['id'] if vis else None,
+                'es_bye': ll.get('es_bye', False),
+            })
+
+    clasificados_por_bombo = sorted(clasificados, key=lambda x: (x.bombo, -x.puntos, -x.diferencia_goles))
 
     context = {
         'torneo': torneo,
-        'clasificados': clasificados,
+        'clasificados': clasificados_por_bombo,
         'total_clasificados': len(clasificados),
+        'fase_sugerida': fase_sugerida,
+        'num_llaves_sugeridas': num_llaves_sugeridas,
+        'num_byes_sugeridos': num_byes_sugeridos,
+        'grupos_json': json.dumps(list(grupos_map.values())),
+        'clasificados_json': json.dumps(clasificados_data),
+        'llaves_iniciales_json': json.dumps(llaves_iniciales),
+        'modo_inicial': modo_inicial,
+        'fecha_hoy': timezone.now().strftime('%Y-%m-%d'),
         'estadios': Estadio.objects.filter(organizacion=torneo.organizacion, activo=True).order_by('nombre'),
     }
     return render(request, 'matches/configurar_sorteo_eliminatorio.html', context)

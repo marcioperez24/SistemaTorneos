@@ -2000,7 +2000,123 @@ class DashboardTorneoTests(TestCase):
         self.assertEqual(response.context['total_equipos'], 2)
         self.assertEqual(response.context['total_goles'], 4)
         self.assertEqual(response.context['partidos_finalizados'], 1)
-        self.assertEqual(response.context['partidos_finalizados'], 1)
+
+
+class CrucesEliminatoriosPersonalizablesTests(TestCase):
+    def setUp(self):
+        self.org = Organizacion.objects.create(nombre="Liga Cruces")
+        self.user = User.objects.create_user(
+            username="admin_cruces", email="admin@cruces.com", password="pass", role="superadmin"
+        )
+        UsuarioOrganizacion.objects.create(usuario=self.user, organizacion=self.org, rol="admin_org")
+        self.cat = Categoria.objects.create(organizacion=self.org, nombre="Senior")
+
+        self.eq_a1 = Equipo.objects.create(organizacion=self.org, nombre="Alpha 1", categoria=self.cat, dirigente=self.user)
+        self.eq_a2 = Equipo.objects.create(organizacion=self.org, nombre="Alpha 2", categoria=self.cat, dirigente=self.user)
+        self.eq_b1 = Equipo.objects.create(organizacion=self.org, nombre="Beta 1", categoria=self.cat, dirigente=self.user)
+        self.eq_b2 = Equipo.objects.create(organizacion=self.org, nombre="Beta 2", categoria=self.cat, dirigente=self.user)
+
+        self.client.force_login(self.user)
+        session = self.client.session
+        session['current_organizacion_id'] = self.org.id
+        session.save()
+
+    def test_cruces_manuales_torneo_personalizado(self):
+        import json
+        torneo = Torneo.objects.create(
+            organizacion=self.org,
+            nombre="Copa Personalizada",
+            tipo='personalizado',
+            categoria=self.cat,
+            temporada="2026"
+        )
+        torneo.equipos.add(self.eq_a1, self.eq_a2, self.eq_b1, self.eq_b2)
+        g_a = GrupoTorneo.objects.create(torneo=torneo, nombre="Grupo A", cupos_clasificacion=2, orden=1)
+        g_b = GrupoTorneo.objects.create(torneo=torneo, nombre="Grupo B", cupos_clasificacion=2, orden=2)
+
+        c_a1 = ClasificadoTorneo.objects.create(organizacion=self.org, torneo=torneo, grupo=g_a, equipo=self.eq_a1, posicion_grupo=1, bombo=1, puntos=9)
+        c_a2 = ClasificadoTorneo.objects.create(organizacion=self.org, torneo=torneo, grupo=g_a, equipo=self.eq_a2, posicion_grupo=2, bombo=2, puntos=6)
+        c_b1 = ClasificadoTorneo.objects.create(organizacion=self.org, torneo=torneo, grupo=g_b, equipo=self.eq_b1, posicion_grupo=1, bombo=1, puntos=9)
+        c_b2 = ClasificadoTorneo.objects.create(organizacion=self.org, torneo=torneo, grupo=g_b, equipo=self.eq_b2, posicion_grupo=2, bombo=2, puntos=6)
+
+        # GET pantalla de configuración
+        resp_get = self.client.get(f'/partidos/torneos/{torneo.id}/personalizado/eliminatorias/configurar/')
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Personalizar Cruces")
+
+        # POST manual: 1° Grupo A vs 1° Grupo B y 2° Grupo A vs 2° Grupo B (totalmente personalizado)
+        cruces_payload = json.dumps([
+            {'local_id': c_a1.id, 'visitante_id': c_b1.id, 'es_bye': False},
+            {'local_id': c_a2.id, 'visitante_id': c_b2.id, 'es_bye': False},
+        ])
+        resp_post = self.client.post(f'/partidos/torneos/{torneo.id}/personalizado/eliminatorias/configurar/', {
+            'modo': 'manual',
+            'fase_inicial': 'semifinal',
+            'formato': 'partido_unico',
+            'fecha_inicial': '2026-12-20',
+            'hora_inicial': '15:00',
+            'intervalo_dias': '7',
+            'estadio': 'Estadio Central',
+            'cruces_json': cruces_payload,
+        })
+        self.assertEqual(resp_post.status_code, 302)
+
+        # Confirmar cuadro
+        resp_conf = self.client.post(f'/partidos/torneos/{torneo.id}/personalizado/eliminatorias/confirmar-cuadro/')
+        self.assertEqual(resp_conf.status_code, 302)
+
+        llaves = list(LlaveEliminatoria.objects.filter(torneo=torneo).order_by('numero_llave'))
+        self.assertEqual(len(llaves), 2)
+        self.assertEqual(llaves[0].equipo_local, self.eq_a1)
+        self.assertEqual(llaves[0].equipo_visitante, self.eq_b1)
+        self.assertEqual(llaves[1].equipo_local, self.eq_a2)
+        self.assertEqual(llaves[1].equipo_visitante, self.eq_b2)
+
+        partidos = Partido.objects.filter(torneo=torneo, fase='semifinal')
+        self.assertEqual(partidos.count(), 2)
+
+    def test_cruces_manuales_torneo_estandar(self):
+        import json
+        torneo = Torneo.objects.create(
+            organizacion=self.org,
+            nombre="Copa Estandar",
+            tipo='torneo',
+            categoria=self.cat,
+            temporada="2026",
+            clasificados_por_grupo=2,
+            distribucion_grupos={
+                "Grupo A": [self.eq_a1.id, self.eq_a2.id],
+                "Grupo B": [self.eq_b1.id, self.eq_b2.id],
+            }
+        )
+        torneo.equipos.add(self.eq_a1, self.eq_a2, self.eq_b1, self.eq_b2)
+
+        # GET pantalla personalizable
+        resp_get = self.client.get(f'/partidos/torneos/{torneo.id}/generar-eliminatorias/')
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Personalizar Cruces de Fase Eliminatoria")
+
+        # POST con cruces personalizados
+        cruces_payload = json.dumps([
+            {'local_id': self.eq_a1.id, 'visitante_id': self.eq_b1.id},
+            {'local_id': self.eq_b2.id, 'visitante_id': self.eq_a2.id},
+        ])
+        resp_post = self.client.post(f'/partidos/torneos/{torneo.id}/generar-eliminatorias/', {
+            'fase_target': 'semifinal',
+            'fecha_inicial': '2026-12-20',
+            'hora_inicial': '16:00',
+            'estadio': 'Estadio Norte',
+            'cruces_json': cruces_payload,
+        })
+        self.assertEqual(resp_post.status_code, 302)
+
+        partidos = list(Partido.objects.filter(torneo=torneo, fase='semifinal').order_by('id'))
+        self.assertEqual(len(partidos), 2)
+        self.assertEqual(partidos[0].equipo_local, self.eq_a1)
+        self.assertEqual(partidos[0].equipo_visitante, self.eq_b1)
+        self.assertEqual(partidos[1].equipo_local, self.eq_b2)
+        self.assertEqual(partidos[1].equipo_visitante, self.eq_a2)
+
 
 
 

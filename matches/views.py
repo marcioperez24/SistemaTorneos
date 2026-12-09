@@ -1,8 +1,9 @@
+import json
+from datetime import datetime, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
-from datetime import timedelta
 from teams.models import Equipo, FichaJugador
 from .models import Partido, EventoPartido, Torneo, Estadio, BitacoraTorneo
 from django.contrib.auth import get_user_model
@@ -1575,11 +1576,12 @@ def generar_cruces_eliminatorios(request, torneo_id):
     if request.user.role not in ['superadmin', 'comision']:
         messages.error(request, "No tienes autorización para generar cruces de eliminatorias.")
         return redirect('partidos_lista')
-        
+
     torneo = get_object_or_404(Torneo, id=torneo_id)
-    vocales = list(User.objects.filter(role='vocal', organizaciones__organizacion=request.organizacion).distinct())
-    arbitros = list(User.objects.filter(role='arbitro', organizaciones__organizacion=request.organizacion).distinct())
-    
+    org = getattr(request, 'organizacion', None) or torneo.organizacion
+    vocales = list(User.objects.filter(role='vocal', organizaciones__organizacion=org).distinct())
+    arbitros = list(User.objects.filter(role='arbitro', organizaciones__organizacion=org).distinct())
+
     if not vocales:
         vocales = [None]
     if not arbitros:
@@ -1592,23 +1594,26 @@ def generar_cruces_eliminatorios(request, torneo_id):
         g_name = p.grupo or "Grupo A"
         grupos_dict.setdefault(g_name, set()).add(p.equipo_local)
         grupos_dict.setdefault(g_name, set()).add(p.equipo_visitante)
-        
+
     if not grupos_dict and torneo.distribucion_grupos:
         for g_name, eq_ids in torneo.distribucion_grupos.items():
             eqs = list(Equipo.objects.filter(id__in=eq_ids))
             if eqs:
                 grupos_dict[g_name] = set(eqs)
-                
+
     if not grupos_dict:
         messages.error(request, "No se encontraron grupos configurados ni partidos de grupo jugados.")
         return redirect('detalle_torneo', torneo_id=torneo.id)
 
     clasificados_por_grupo = {}
+    grupos_tablas_data = []
     num_clasifican = max(1, torneo.clasificados_por_grupo or 2)
-    
+
     for g_name, eq_set in sorted(grupos_dict.items()):
         grupo_tabla = []
         for eq in eq_set:
+            if not eq:
+                continue
             partidos_jugados = Partido.objects.filter(
                 Q(equipo_local=eq) | Q(equipo_visitante=eq),
                 torneo=torneo,
@@ -1616,7 +1621,7 @@ def generar_cruces_eliminatorios(request, torneo_id):
                 grupo=g_name,
                 estado='finalizado'
             )
-            
+
             pj = partidos_jugados.count()
             pg = pe = pp = gf = gc = 0
             for p in partidos_jugados:
@@ -1632,71 +1637,177 @@ def generar_cruces_eliminatorios(request, torneo_id):
                     if p.goles_visitante > p.goles_local: pg += 1
                     elif p.goles_local == p.goles_visitante: pe += 1
                     else: pp += 1
-            pts = (pg * 3) + pe
+            pts = (pg * torneo.puntos_victoria) + (pe * torneo.puntos_empate) + (pp * torneo.puntos_derrota)
             gd = gf - gc
             grupo_tabla.append({
                 'equipo': eq,
                 'pts': pts,
                 'gd': gd,
-                'gf': gf
+                'gf': gf,
+                'pj': pj,
             })
         grupo_tabla = sorted(grupo_tabla, key=lambda x: (-x['pts'], -x['gd'], -x['gf']))
         clasificados_por_grupo[g_name] = [item['equipo'] for item in grupo_tabla[:num_clasifican]]
 
+        equipos_grupo_json = []
+        for pos_idx, item in enumerate(grupo_tabla, start=1):
+            equipos_grupo_json.append({
+                'equipo_id': item['equipo'].id,
+                'nombre': item['equipo'].nombre,
+                'posicion': pos_idx,
+                'pts': item['pts'],
+                'dg': item['gd'],
+                'clasificado': pos_idx <= num_clasifican,
+            })
+        grupos_tablas_data.append({
+            'nombre': g_name,
+            'equipos': equipos_grupo_json,
+        })
+
+    # Cruces clásicos sugeridos por defecto (1° vs 2° entre pares de grupos)
     g_names = sorted(list(clasificados_por_grupo.keys()))
-    matchups = []
-    
+    default_matchups = []
     for i in range(0, len(g_names), 2):
         g1 = g_names[i]
         g2 = g_names[i + 1] if i + 1 < len(g_names) else g_names[0]
-        
         eqs1 = clasificados_por_grupo[g1]
         eqs2 = clasificados_por_grupo[g2]
-        
-        if len(eqs1) > 0 and len(eqs2) > 1:
-            matchups.append((eqs1[0], eqs2[1]))
-        elif len(eqs1) > 0 and len(eqs2) > 0:
-            matchups.append((eqs1[0], eqs2[0]))
-            
-        if len(eqs2) > 0 and len(eqs1) > 1:
-            matchups.append((eqs2[0], eqs1[1]))
 
-    total_clasificados = len(matchups) * 2
+        if len(eqs1) > 0 and len(eqs2) > 1:
+            default_matchups.append((g1, eqs1[0], g2, eqs2[1]))
+        elif len(eqs1) > 0 and len(eqs2) > 0:
+            default_matchups.append((g1, eqs1[0], g2, eqs2[0]))
+
+        if len(eqs2) > 0 and len(eqs1) > 1:
+            default_matchups.append((g2, eqs2[0], g1, eqs1[1]))
+
+    total_clasificados = len(default_matchups) * 2
     if total_clasificados > 16:
-        fase_target = 'dieciseisavos'
+        fase_sugerida = 'dieciseisavos'
     elif total_clasificados > 8:
-        fase_target = 'octavos'
+        fase_sugerida = 'octavos'
     elif total_clasificados > 4:
-        fase_target = 'cuartos'
+        fase_sugerida = 'cuartos'
     elif total_clasificados > 2:
-        fase_target = 'semifinal'
+        fase_sugerida = 'semifinal'
     else:
-        fase_target = 'final'
-        
+        fase_sugerida = 'final'
+
     if torneo.fase_eliminatoria_inicial:
-        fase_target = torneo.fase_eliminatoria_inicial
+        fase_sugerida = torneo.fase_eliminatoria_inicial
+
+    # GET: Mostrar pantalla personalizable de cruces eliminatorios
+    if request.method == 'GET':
+        cruces_sugeridos_json = [
+            {
+                'local_grupo': g_loc,
+                'local_id': eq_loc.id,
+                'visitante_grupo': g_vis,
+                'visitante_id': eq_vis.id,
+            }
+            for (g_loc, eq_loc, g_vis, eq_vis) in default_matchups
+        ]
+        context = {
+            'torneo': torneo,
+            'grupos_tablas': grupos_tablas_data,
+            'grupos_json': json.dumps(grupos_tablas_data),
+            'cruces_sugeridos_json': json.dumps(cruces_sugeridos_json),
+            'fase_sugerida': fase_sugerida,
+            'num_clasifican': num_clasifican,
+            'fecha_sugerida': (timezone.now() + timedelta(days=2)).strftime('%Y-%m-%d'),
+            'estadios': Estadio.objects.filter(organizacion=org, activo=True).order_by('nombre'),
+        }
+        return render(request, 'matches/configurar_cruces_estandar.html', context)
+
+    # POST: Crear partidos personalizados (si viene cruces_json) o automáticos (compatibilidad)
+    cruces_json_raw = request.POST.get('cruces_json')
+    fase_target = request.POST.get('fase_target') or fase_sugerida
+    fases_validas = {'dieciseisavos', 'octavos', 'cuartos', 'semifinal', 'final'}
+    if fase_target not in fases_validas:
+        fase_target = fase_sugerida
+
+    estadio_nombre = (request.POST.get('estadio') or 'Estadio Principal').strip()
+    estadio_obj = Estadio.buscar_por_nombre(org, estadio_nombre)
+
+    fecha_str = request.POST.get('fecha_inicial')
+    hora_str = request.POST.get('hora_inicial') or '15:00'
+    if fecha_str:
+        try:
+            fecha_inicial = timezone.make_aware(datetime.strptime(f"{fecha_str} {hora_str}", '%Y-%m-%d %H:%M'))
+        except Exception:
+            fecha_inicial = (timezone.now() + timedelta(days=2)).replace(hour=15, minute=0, second=0, microsecond=0)
+    else:
+        fecha_inicial = (timezone.now() + timedelta(days=2)).replace(hour=15, minute=0, second=0, microsecond=0)
+
+    matchups = []
+    if cruces_json_raw:
+        try:
+            cruces_input = json.loads(cruces_json_raw)
+        except Exception:
+            messages.error(request, "Formato de cruces inválido.")
+            return redirect('generar_cruces_eliminatorios', torneo_id=torneo.id)
+
+        if not cruces_input:
+            messages.error(request, "Debes configurar al menos un encuentro eliminatorio.")
+            return redirect('generar_cruces_eliminatorios', torneo_id=torneo.id)
+
+        equipos_torneo_map = {e.id: e for e in torneo.equipos.all()}
+        # También incluir equipos de partidos de grupo por si acaso
+        for g_set in grupos_dict.values():
+            for eq in g_set:
+                if eq:
+                    equipos_torneo_map[eq.id] = eq
+
+        usados = set()
+        for idx, c in enumerate(cruces_input, start=1):
+            loc_id = c.get('local_id')
+            vis_id = c.get('visitante_id')
+            try:
+                loc_id = int(loc_id)
+                vis_id = int(vis_id)
+            except (TypeError, ValueError):
+                messages.error(request, f"Encuentro #{idx}: debes seleccionar equipo local y visitante.")
+                return redirect('generar_cruces_eliminatorios', torneo_id=torneo.id)
+
+            if loc_id not in equipos_torneo_map or vis_id not in equipos_torneo_map:
+                messages.error(request, f"Encuentro #{idx}: equipo seleccionado inválido.")
+                return redirect('generar_cruces_eliminatorios', torneo_id=torneo.id)
+
+            if loc_id == vis_id:
+                messages.error(request, f"Encuentro #{idx}: un equipo no puede enfrentarse contra sí mismo.")
+                return redirect('generar_cruces_eliminatorios', torneo_id=torneo.id)
+
+            if loc_id in usados or vis_id in usados:
+                messages.error(request, f"Encuentro #{idx}: un mismo equipo no puede repetirse en dos cruces de la misma fase.")
+                return redirect('generar_cruces_eliminatorios', torneo_id=torneo.id)
+
+            usados.add(loc_id)
+            usados.add(vis_id)
+            matchups.append((equipos_torneo_map[loc_id], equipos_torneo_map[vis_id]))
+    else:
+        matchups = [(eq_loc, eq_vis) for (_, eq_loc, _, eq_vis) in default_matchups]
 
     Partido.objects.filter(torneo=torneo, fase=fase_target, estado='programado').delete()
-    
-    fecha_inicial = timezone.now() + timedelta(days=2)
+
     partidos_creados = 0
     for idx, (home, away) in enumerate(matchups):
         vocal_asig = vocales[idx % len(vocales)]
         arbitro_asig = arbitros[idx % len(arbitros)]
-        hora_partido = fecha_inicial.replace(hour=15, minute=0, second=0, microsecond=0) + timedelta(hours=idx * 2)
-        
+        hora_partido = fecha_inicial + timedelta(hours=idx * 2)
+
         Partido.objects.create(
             equipo_local=home,
             equipo_visitante=away,
             fecha_hora=hora_partido,
-            estadio="Estadio Principal",
+            estadio=estadio_nombre,
+            estadio_fk=estadio_obj,
             vocal=vocal_asig,
             arbitro=arbitro_asig,
             jornada=1,
             temporada=torneo.temporada,
             torneo=torneo,
             fase=fase_target,
-            organizacion=request.organizacion
+            organizacion=org
         )
         partidos_creados += 1
 
