@@ -123,7 +123,9 @@ class InvitacionEquipo(models.Model):
         ('jugador', 'Jugador'),
         ('dt', 'Director Técnico / Staff'),
     )
-    equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='invitaciones')
+    equipo = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='invitaciones', null=True, blank=True)
+    academia = models.ForeignKey(Academia, on_delete=models.CASCADE, related_name='invitaciones', null=True, blank=True, verbose_name="Academia (Enlace Único Multi-Categoría)")
+    campeonato = models.ForeignKey('matches.Campeonato', on_delete=models.CASCADE, related_name='invitaciones', null=True, blank=True, verbose_name="Campeonato Multi-Categoría")
     organizacion = models.ForeignKey('users.Organizacion', on_delete=models.CASCADE, verbose_name="Organización")
     torneo = models.ForeignKey('matches.Torneo', on_delete=models.CASCADE, related_name='invitaciones', null=True, blank=True)
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
@@ -141,7 +143,8 @@ class InvitacionEquipo(models.Model):
 
     def __str__(self):
         status = "Activa" if self.esta_valida() else "Expirada/Inactiva"
-        return f"Invitación ({self.get_tipo_display()}) para {self.equipo.nombre} ({status})"
+        target_name = self.academia.nombre if self.academia else (self.equipo.nombre if self.equipo else "Sin Equipo")
+        return f"Invitación ({self.get_tipo_display()}) para {target_name} ({status})"
 
 
 class FichaJugador(models.Model):
@@ -180,6 +183,7 @@ class FichaJugador(models.Model):
     cedula_frontal = models.ImageField(upload_to='jugadores/cedulas/', null=True, blank=True, verbose_name="Cédula Frontal")
     cedula_posterior = models.ImageField(upload_to='jugadores/cedulas/', null=True, blank=True, verbose_name="Cédula Posterior")
     nro_cedula = models.CharField(max_length=20, blank=True, null=True, verbose_name="Número de Cédula")
+    fecha_nacimiento = models.DateField(blank=True, null=True, verbose_name="Fecha de Nacimiento")
     numero_camiseta = models.IntegerField(blank=True, null=True, verbose_name="Número de Camiseta")
     
     # Validación (Secretaría / Tinder-like validation)

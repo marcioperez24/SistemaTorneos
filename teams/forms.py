@@ -55,7 +55,7 @@ class PlayerRegistrationForm(forms.ModelForm):
         model = FichaJugador
         fields = [
             'foto', 'cedula_frontal', 'cedula_posterior', 
-            'nro_cedula', 'numero_camiseta',
+            'nro_cedula', 'fecha_nacimiento', 'numero_camiseta',
             'tipo_sangre', 'contacto_emergencia', 'telefono_emergencia', 
             'firma_digital', 'firma_imagen'
         ]
@@ -64,6 +64,7 @@ class PlayerRegistrationForm(forms.ModelForm):
             'cedula_frontal': forms.ClearableFileInput(attrs={'class': 'form-control', 'required': True}),
             'cedula_posterior': forms.ClearableFileInput(attrs={'class': 'form-control', 'required': True}),
             'nro_cedula': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 1712345678', 'required': True}),
+            'fecha_nacimiento': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
             'numero_camiseta': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 10', 'required': True}),
             'tipo_sangre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. O+'}),
             'contacto_emergencia': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de un familiar'}),
@@ -404,12 +405,16 @@ class DTRegistrationForm(forms.ModelForm):
 class CategoriaForm(forms.ModelForm):
     class Meta:
         model = Categoria
-        fields = ['nombre']
+        fields = ['nombre', 'edad_maxima', 'anio_nacimiento_min']
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Sub-12 (U-12)'}),
+            'edad_maxima': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 12', 'min': '4', 'max': '60'}),
+            'anio_nacimiento_min': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'Ej. 2014 (opcional)', 'min': '1950', 'max': '2030'}),
         }
         labels = {
             'nombre': 'Nombre de la Categoría',
+            'edad_maxima': 'Edad Máxima Permitida (años)',
+            'anio_nacimiento_min': 'Año de Nacimiento Mínimo (Opcional)',
         }
 
 
@@ -422,7 +427,7 @@ class PlayerEditForm(forms.ModelForm):
     class Meta:
         model = FichaJugador
         fields = [
-            'nro_cedula', 'numero_camiseta', 'equipo', 'torneo',
+            'nro_cedula', 'fecha_nacimiento', 'numero_camiseta', 'equipo', 'torneo',
             'estado_validacion', 'motivo_rechazo', 'partidos_suspension', 'es_lesionado',
             'tipo_sangre', 'contacto_emergencia', 'telefono_emergencia',
             'foto', 'cedula_frontal', 'cedula_posterior'

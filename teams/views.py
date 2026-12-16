@@ -117,7 +117,7 @@ def club_portal(request):
     else:
         equipos_qs = Equipo.objects.filter(organizacion=request.organizacion, dirigente=request.user)
     
-    equipos = list(equipos_qs.select_related('categoria', 'dirigente').prefetch_related(
+    equipos = list(equipos_qs.select_related('categoria', 'dirigente', 'academia').prefetch_related(
         'categorias',
         'cuerpo_tecnico__user',
         'jugadores__user',
@@ -127,6 +127,7 @@ def club_portal(request):
     # Obtener el nuevo enlace de la sesión y eliminarlo para que solo aparezca una vez
     nuevo_enlace = request.session.pop('nuevo_enlace', None)
     nuevo_enlace_equipo_id = request.session.pop('nuevo_enlace_equipo_id', None)
+    nuevo_enlace_academia_id = request.session.pop('nuevo_enlace_academia_id', None)
     
     torneos = Torneo.objects.filter(organizacion=request.organizacion).order_by('-fecha_creacion')
     
@@ -171,12 +172,38 @@ def club_portal(request):
         historial = pagos_by_equipo.get(equipo.id, [])
         historial.sort(key=lambda item: item['fecha'] or now, reverse=True)
         equipo.historial_pagos = historial
-    
+
+    # Agrupar equipos que pertenecen a una Academia en UNA sola tarjeta unificada
+    academias_map = {}
+    equipos_independientes = []
+    for equipo in equipos:
+        if equipo.academia_id:
+            aid = equipo.academia_id
+            if aid not in academias_map:
+                academias_map[aid] = {
+                    'academia': equipo.academia,
+                    'equipos': [],
+                    'total_jugadores': 0,
+                    'total_cupos': 0,
+                }
+            academias_map[aid]['equipos'].append(equipo)
+            academias_map[aid]['total_jugadores'] += len(equipo.jugadores.all())
+            academias_map[aid]['total_cupos'] += (equipo.max_jugadores or 0)
+        else:
+            equipos_independientes.append(equipo)
+
+    academias_agrupadas = sorted(academias_map.values(), key=lambda x: x['academia'].nombre)
+    for item in academias_agrupadas:
+        item['equipos'].sort(key=lambda e: ((e.categoria.edad_maxima or 999) if e.categoria else 999, e.categoria.nombre if e.categoria else ''))
+
     context = {
         'equipos': equipos,
+        'equipos_independientes': equipos_independientes,
+        'academias_agrupadas': academias_agrupadas,
         'torneos': torneos,
         'nuevo_enlace': nuevo_enlace,
         'nuevo_enlace_equipo_id': nuevo_enlace_equipo_id,
+        'nuevo_enlace_academia_id': nuevo_enlace_academia_id,
     }
     return render(request, 'teams/club_portal.html', context)
 
@@ -275,6 +302,114 @@ def generar_invitacion(request, equipo_id):
     request.session['nuevo_enlace_equipo_id'] = equipo.id
     return redirect('club_portal')
 
+
+@login_required
+def generar_invitacion_academia(request, academia_id):
+    """
+    Genera UN SOLO enlace de invitación unificado para toda una Academia (ej. Sutiaba FC).
+    Al abrir el enlace, el padre o jugador escoge la categoría (Sub-8, Sub-10, Sub-12...)
+    y el sistema valida automáticamente la edad, el dorsal único por categoría y que no
+    repita categoría en el mismo campeonato.
+    """
+    from .models import Academia
+    from matches.models import Campeonato
+
+    org = request.organizacion
+    if request.user.role in ['superadmin', 'comision'] or request.user.is_superuser:
+        academia = get_object_or_404(Academia, id=academia_id, organizacion=org)
+    else:
+        academia = get_object_or_404(Academia, id=academia_id, organizacion=org, dirigente=request.user)
+
+    tipo = request.GET.get('tipo', 'jugador')
+    if tipo not in ['jugador', 'dt']:
+        tipo = 'jugador'
+
+    campeonato_id = request.GET.get('campeonato_id')
+    campeonato = None
+    if campeonato_id:
+        campeonato = get_object_or_404(Campeonato, id=campeonato_id, organizacion=org)
+    else:
+        primer_torneo_camp = Torneo.objects.filter(
+            organizacion=org,
+            campeonato__isnull=False,
+            equipos__academia=academia
+        ).select_related('campeonato').order_by('-fecha_creacion').first()
+        if primer_torneo_camp:
+            campeonato = primer_torneo_camp.campeonato
+
+    equipos_acad = Equipo.objects.filter(organizacion=org, academia=academia).select_related('categoria')
+    primer_equipo = equipos_acad.first()
+    if not primer_equipo:
+        messages.error(request, f"La academia '{academia.nombre}' no tiene equipos registrados en ninguna categoría.")
+        return redirect('club_portal')
+
+    InvitacionEquipo.objects.filter(
+        academia=academia,
+        campeonato=campeonato,
+        tipo=tipo,
+        activo=True
+    ).update(activo=False)
+
+    expira = timezone.now() + timedelta(hours=72)
+    invitacion = InvitacionEquipo.objects.create(
+        equipo=primer_equipo,
+        academia=academia,
+        campeonato=campeonato,
+        torneo=None,
+        tipo=tipo,
+        expira_en=expira,
+        organizacion=org
+    )
+
+    enlace = request.build_absolute_uri(f"/invitacion/{invitacion.token}/")
+    messages.success(
+        request,
+        f"¡Enlace único generado para la academia {academia.nombre}! Todos sus jugadores pueden inscribirse desde este mismo link eligiendo su categoría."
+    )
+    request.session['nuevo_enlace'] = enlace
+    request.session['nuevo_enlace_academia_id'] = academia.id
+    request.session['nuevo_enlace_equipo_id'] = primer_equipo.id
+
+    next_url = request.GET.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect('club_portal')
+
+
+def _validar_edad_categoria(fecha_nacimiento, categoria):
+    """
+    Valida que la fecha de nacimiento cumpla el límite de edad configurado en la categoría
+    (edad_maxima y/o anio_nacimiento_min). Retorna mensaje de error o None si es válido.
+    """
+    if not categoria:
+        return None
+    edad_max = getattr(categoria, 'edad_maxima', None)
+    anio_min = getattr(categoria, 'anio_nacimiento_min', None)
+    if not edad_max and not anio_min:
+        return None
+
+    if not fecha_nacimiento:
+        return f'Debes ingresar la fecha de nacimiento del jugador para validar la edad en la categoría "{categoria.nombre}".'
+
+    hoy = timezone.localdate()
+    edad = hoy.year - fecha_nacimiento.year - ((hoy.month, hoy.day) < (fecha_nacimiento.month, fecha_nacimiento.day))
+
+    if edad < 3 or edad > 90:
+        return 'La fecha de nacimiento ingresada no parece válida. Por favor verifícala.'
+
+    if edad_max and edad > edad_max:
+        return (
+            f'El jugador tiene {edad} años y supera el límite de edad permitido para la categoría '
+            f'"{categoria.nombre}" (máximo {edad_max} años).'
+        )
+
+    if anio_min and fecha_nacimiento.year < anio_min:
+        return (
+            f'El jugador nació en {fecha_nacimiento.year} y para la categoría "{categoria.nombre}" '
+            f'solo se permiten nacidos a partir del año {anio_min}.'
+        )
+    return None
+
 def _validar_jugador_categoria_unica(user_obj, nro_cedula, torneo_destino):
     """
     Si el torneo pertenece a un Campeonato Multi-Categoría (Academia) con la regla
@@ -334,6 +469,52 @@ def registro_jugador(request, token):
         from users.models import Organizacion
         org = Organizacion.objects.first()
     
+    # Enlace Unificado de Academia (Multi-Categoría)
+    es_invitacion_academia = bool(invitacion.academia_id)
+    opciones_categorias = []
+    opciones_map = {}
+    if es_invitacion_academia:
+        torneos_qs = Torneo.objects.filter(
+            organizacion=org,
+            equipos__academia=invitacion.academia
+        ).select_related('categoria', 'campeonato').distinct().order_by('categoria__edad_maxima', 'categoria__nombre', 'id')
+        if invitacion.campeonato_id:
+            torneos_qs = torneos_qs.filter(campeonato_id=invitacion.campeonato_id)
+
+        for t_opt in torneos_qs:
+            eq_opt = t_opt.equipos.filter(academia=invitacion.academia).first()
+            if not eq_opt:
+                continue
+            dorsales_ocupados = list(
+                FichaJugador.objects.filter(equipo=eq_opt, torneo=t_opt)
+                .exclude(estado_validacion='rechazado')
+                .exclude(numero_camiseta__isnull=True)
+                .values_list('numero_camiseta', flat=True)
+            )
+            item_opt = {
+                'torneo_id': t_opt.id,
+                'torneo_nombre': t_opt.nombre,
+                'equipo_id': eq_opt.id,
+                'equipo_nombre': eq_opt.nombre,
+                'categoria_id': t_opt.categoria_id,
+                'categoria_nombre': t_opt.categoria.nombre if t_opt.categoria else t_opt.nombre,
+                'edad_maxima': t_opt.categoria.edad_maxima if t_opt.categoria else None,
+                'anio_nacimiento_min': t_opt.categoria.anio_nacimiento_min if t_opt.categoria else None,
+                'dorsales_ocupados': sorted(set(dorsales_ocupados)),
+            }
+            opciones_categorias.append(item_opt)
+            opciones_map[str(t_opt.id)] = (eq_opt, t_opt)
+
+    equipo_destino = invitacion.equipo
+    torneo_destino = invitacion.torneo
+    selected_torneo_id = request.POST.get('categoria_torneo_id') or request.GET.get('categoria_torneo_id')
+    if es_invitacion_academia:
+        if selected_torneo_id and str(selected_torneo_id) in opciones_map:
+            equipo_destino, torneo_destino = opciones_map[str(selected_torneo_id)]
+        elif opciones_categorias and request.method != 'POST':
+            first_tid = str(opciones_categorias[0]['torneo_id'])
+            equipo_destino, torneo_destino = opciones_map[first_tid]
+
     # Seguridad: Solo tratamos como auto-inscripción si el usuario autenticado es un participante regular
     # y NO es superadmin, dirigente ni staff de gestión. Un admin o dirigente que entra al link
     # suele estar inscribiendo a un miembro de su club o testeando el enlace.
@@ -534,6 +715,13 @@ def registro_jugador(request, token):
             messages.error(request, 'Debes autorizar el tratamiento de tus datos personales (LOPDP) para continuar.')
             return redirect(request.path)
 
+        if es_invitacion_academia:
+            sel_tid = (request.POST.get('categoria_torneo_id') or '').strip()
+            if not sel_tid or sel_tid not in opciones_map:
+                messages.error(request, "Debes seleccionar la categoría en la que participará el jugador.")
+                return redirect(request.path)
+            equipo_destino, torneo_destino = opciones_map[sel_tid]
+
         nro_cedula = request.POST.get('nro_cedula', '').strip()
         existing_user = None
         if nro_cedula:
@@ -550,22 +738,22 @@ def registro_jugador(request, token):
         if tipo == 'dt':
             form = DTRegistrationForm(request.POST, request.FILES, user=user_to_use)
         else:
-            form = PlayerRegistrationForm(request.POST, request.FILES, user=user_to_use, equipo=invitacion.equipo)
+            form = PlayerRegistrationForm(request.POST, request.FILES, user=user_to_use, equipo=equipo_destino)
             
         if form.is_valid():
             # Check tournament constraints again for unauthenticated flow
-            if invitacion.torneo and user_to_use:
+            if torneo_destino and user_to_use:
                 if tipo == 'dt':
-                    ficha_existente = FichaDT.objects.filter(user=user_to_use, torneo=invitacion.torneo).select_related('equipo').first()
+                    ficha_existente = FichaDT.objects.filter(user=user_to_use, torneo=torneo_destino).select_related('equipo').first()
                 else:
-                    ficha_existente = FichaJugador.objects.filter(user=user_to_use, torneo=invitacion.torneo).select_related('equipo').first()
+                    ficha_existente = FichaJugador.objects.filter(user=user_to_use, torneo=torneo_destino).select_related('equipo').first()
                     
                 if ficha_existente:
-                    nombre_torneo = invitacion.torneo.nombre
-                    if ficha_existente.equipo == invitacion.equipo:
+                    nombre_torneo = torneo_destino.nombre
+                    if ficha_existente.equipo == equipo_destino:
                         request.session['last_registro_ficha_id'] = ficha_existente.id
                         request.session['last_registro_tipo'] = tipo
-                        messages.info(request, f'Ya te encuentras registrado en el equipo {invitacion.equipo.nombre} para el torneo {nombre_torneo}.')
+                        messages.info(request, f'Ya te encuentras registrado en el equipo {equipo_destino.nombre} para el torneo {nombre_torneo}.')
                         return redirect('registro_exito')
                     else:
                         messages.error(request, f'Ya te encuentras registrado en el equipo "{ficha_existente.equipo.nombre if ficha_existente.equipo else "otro club"}" para el torneo {nombre_torneo}.')
@@ -573,43 +761,70 @@ def registro_jugador(request, token):
             elif user_to_use:
                 # Si no tiene torneo asignado, verificar si ya está en este equipo
                 if tipo == 'dt':
-                    ficha_existente = FichaDT.objects.filter(user=user_to_use, equipo=invitacion.equipo).first()
+                    ficha_existente = FichaDT.objects.filter(user=user_to_use, equipo=equipo_destino).first()
                 else:
-                    ficha_existente = FichaJugador.objects.filter(user=user_to_use, equipo=invitacion.equipo).first()
+                    ficha_existente = FichaJugador.objects.filter(user=user_to_use, equipo=equipo_destino).first()
                 if ficha_existente:
                     request.session['last_registro_ficha_id'] = ficha_existente.id
                     request.session['last_registro_tipo'] = tipo
-                    messages.info(request, f'Ya te encuentras registrado en el equipo {invitacion.equipo.nombre}.')
+                    messages.info(request, f'Ya te encuentras registrado en el equipo {equipo_destino.nombre}.')
                     return redirect('registro_exito')
                     
             if tipo == 'jugador':
-                if invitacion.torneo:
+                # 1) Validación de límite de edad de la categoría seleccionada
+                cat_validar = torneo_destino.categoria if torneo_destino else (equipo_destino.categoria if equipo_destino else None)
+                err_edad = _validar_edad_categoria(form.cleaned_data.get('fecha_nacimiento'), cat_validar)
+                if err_edad:
+                    messages.error(request, err_edad)
+                    return redirect(request.path)
+
+                # 2) Validación de dorsal único dentro del mismo equipo y categoría/torneo
+                dorsal_val = form.cleaned_data.get('numero_camiseta')
+                if dorsal_val is not None and equipo_destino:
+                    qs_dorsal = FichaJugador.objects.filter(
+                        equipo=equipo_destino,
+                        numero_camiseta=dorsal_val
+                    ).exclude(estado_validacion='rechazado')
+                    if torneo_destino:
+                        qs_dorsal = qs_dorsal.filter(torneo=torneo_destino)
+                    if user_to_use:
+                        qs_dorsal = qs_dorsal.exclude(user=user_to_use)
+                    if qs_dorsal.exists():
+                        cat_txt = cat_validar.nombre if cat_validar else equipo_destino.nombre
+                        messages.error(
+                            request,
+                            f'El dorsal #{dorsal_val} ya está ocupado en {equipo_destino.nombre} ({cat_txt}). Por favor elige otro número.'
+                        )
+                        return redirect(request.path)
+
+                if torneo_destino:
+                    # 3) Validación: un niño no puede jugar en diferentes categorías del mismo campeonato
                     cedula_ingresada = form.cleaned_data.get('nro_cedula') or request.POST.get('nro_cedula', '')
-                    err_cat = _validar_jugador_categoria_unica(user_to_use, cedula_ingresada, invitacion.torneo)
+                    err_cat = _validar_jugador_categoria_unica(user_to_use, cedula_ingresada, torneo_destino)
                     if err_cat:
                         messages.error(request, err_cat)
                         return redirect(request.path)
                     num_jugadores_actuales = FichaJugador.objects.filter(
-                        equipo=invitacion.equipo, 
-                        torneo=invitacion.torneo,
+                        equipo=equipo_destino, 
+                        torneo=torneo_destino,
                         es_lesionado=False
                     ).exclude(estado_validacion='rechazado').count()
-                    if num_jugadores_actuales >= invitacion.torneo.max_jugadores_por_equipo:
-                        messages.error(request, f'El equipo ya alcanzó el máximo de jugadores ({invitacion.torneo.max_jugadores_por_equipo}) permitidos en el torneo {invitacion.torneo.nombre}.')
+                    if num_jugadores_actuales >= torneo_destino.max_jugadores_por_equipo:
+                        messages.error(request, f'El equipo ya alcanzó el máximo de jugadores ({torneo_destino.max_jugadores_por_equipo}) permitidos en el torneo {torneo_destino.nombre}.')
                         return redirect(request.path)
-                elif invitacion.equipo and invitacion.equipo.max_jugadores:
+                elif equipo_destino and equipo_destino.max_jugadores:
                     num_jugadores_actuales = FichaJugador.objects.filter(
-                        equipo=invitacion.equipo,
+                        equipo=equipo_destino,
                         es_lesionado=False
                     ).exclude(estado_validacion='rechazado').count()
-                    if num_jugadores_actuales >= invitacion.equipo.max_jugadores:
-                        messages.error(request, f'El equipo ya alcanzó el límite máximo de jugadores ({invitacion.equipo.max_jugadores}) permitidos.')
+                    if num_jugadores_actuales >= equipo_destino.max_jugadores:
+                        messages.error(request, f'El equipo ya alcanzó el límite máximo de jugadores ({equipo_destino.max_jugadores}) permitidos.')
                         return redirect(request.path)
                     
             try:
                 with transaction.atomic():
-                    ficha = form.save(commit=False, equipo=invitacion.equipo, organizacion=org)
-                    ficha.torneo = invitacion.torneo
+                    ficha = form.save(commit=False, equipo=equipo_destino, organizacion=org)
+                    ficha.torneo = torneo_destino
                     ficha.organizacion = org
                     ficha.fecha_firma = timezone.now()
 
@@ -618,14 +833,16 @@ def registro_jugador(request, token):
                     ficha_previa = ModelClass.objects.filter(
                         organizacion=org,
                         user=ficha.user,
-                        torneo=invitacion.torneo
+                        torneo=torneo_destino
                     ).first()
 
                     if ficha_previa:
-                        ficha_previa.equipo = invitacion.equipo
+                        ficha_previa.equipo = equipo_destino
                         ficha_previa.fecha_firma = timezone.now()
                         if getattr(ficha, 'numero_camiseta', None) is not None:
                             ficha_previa.numero_camiseta = ficha.numero_camiseta
+                        if getattr(ficha, 'fecha_nacimiento', None) is not None:
+                            ficha_previa.fecha_nacimiento = ficha.fecha_nacimiento
                         if ficha.foto:
                             ficha_previa.foto = ficha.foto
                         if ficha.cedula_frontal:
@@ -677,10 +894,21 @@ def registro_jugador(request, token):
         else:
             form = PlayerRegistrationForm(user=form_user, equipo=invitacion.equipo)
             
+    import json as _json
+    cat_actual = torneo_destino.categoria if torneo_destino else (equipo_destino.categoria if equipo_destino else None)
+    edad_requerida = es_invitacion_academia or bool(cat_actual and (cat_actual.edad_maxima or cat_actual.anio_nacimiento_min))
     template_name = 'teams/registro_dt.html' if tipo == 'dt' else 'teams/registro_jugador.html'
     return render(request, template_name, {
         'form': form,
-        'equipo': invitacion.equipo,
+        'equipo': equipo_destino,
+        'torneo_destino': torneo_destino,
+        'es_invitacion_academia': es_invitacion_academia,
+        'academia': invitacion.academia,
+        'campeonato': invitacion.campeonato,
+        'opciones_categorias': opciones_categorias,
+        'opciones_categorias_json': _json.dumps(opciones_categorias),
+        'edad_requerida': edad_requerida,
+        'categoria_actual': cat_actual,
         'hide_navbar': True
     })
 

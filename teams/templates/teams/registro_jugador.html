@@ -12,7 +12,13 @@
             </div>
         {% endif %}
         <h1 class="fw-bold fs-2"><i class="fa-solid fa-file-signature me-2 text-warning"></i>Auto-Registro de Jugador</h1>
-        <p class="lead mb-0 text-white-50">Estás inscribiéndote para el club <strong class="text-white">{{ equipo.nombre }}</strong> en la categoría <strong>{{ equipo.get_categoria_display }}</strong>.</p>
+        {% if es_invitacion_academia %}
+            <p class="lead mb-0 text-white-50">
+                Estás inscribiéndote en la academia <strong class="text-white">{{ academia.nombre }}</strong>{% if campeonato %} &bull; <strong class="text-warning">{{ campeonato.nombre }}</strong>{% endif %}.
+            </p>
+        {% else %}
+            <p class="lead mb-0 text-white-50">Estás inscribiéndote para el club <strong class="text-white">{{ equipo.nombre }}</strong> en la categoría <strong>{{ equipo.get_categoria_display }}</strong>.</p>
+        {% endif %}
     </div>
 </div>
 
@@ -26,8 +32,41 @@
                     <strong>Atención:</strong> Por favor, completa toda tu información de forma precisa. Las imágenes de tu cédula deben ser legibles y tu selfie debe tener una iluminación adecuada para que el carnet digital sea aprobado rápidamente por secretaría.
                 </div>
 
-                <form method="POST" enctype="multipart/form-data">
+                <form method="POST" enctype="multipart/form-data" id="formRegistroJugador">
                     {% csrf_token %}
+
+                    {% if es_invitacion_academia %}
+                    <div class="p-3 p-md-4 rounded-4 bg-primary bg-opacity-10 border border-primary-subtle mb-4">
+                        <h5 class="fw-bold text-primary mb-2">
+                            <i class="fa-solid fa-layer-group me-2"></i>Selecciona la Categoría y Fecha de Nacimiento
+                        </h5>
+                        <p class="text-muted small mb-3">
+                            Elige la categoría en la que participará el jugador. El sistema verificará automáticamente su edad y que no esté inscrito en otra categoría del mismo campeonato.
+                        </p>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold text-dark">Categoría a Participar <span class="text-danger">*</span></label>
+                                <select name="categoria_torneo_id" id="id_categoria_torneo" class="form-select fw-semibold" required onchange="validarEdadYDorsalesEnVivo()">
+                                    <option value="">-- Selecciona una categoría --</option>
+                                    {% for op in opciones_categorias %}
+                                        <option value="{{ op.torneo_id }}">
+                                            {{ op.categoria_nombre }}{% if op.edad_maxima %} (Máx. {{ op.edad_maxima }} años){% endif %}{% if op.anio_nacimiento_min %} (Desde {{ op.anio_nacimiento_min }}){% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold text-dark">Fecha de Nacimiento del Jugador <span class="text-danger">*</span></label>
+                                {{ form.fecha_nacimiento }}
+                                {% if form.fecha_nacimiento.errors %}
+                                    <div class="text-danger small mt-1">{{ form.fecha_nacimiento.errors|first }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div id="feedbackEdadCategoria" class="mt-3 small fw-semibold d-none"></div>
+                        <div id="infoDorsalesOcupados" class="mt-2 small text-muted d-none"></div>
+                    </div>
+                    {% endif %}
                     
                     <h4 class="fw-bold mb-3 text-primary border-bottom pb-2">
                         <i class="fa-solid fa-key me-2"></i>1. Datos de Acceso y Cuenta
@@ -92,7 +131,7 @@
                     </h4>
                     
                     <div class="row">
-                        <div class="col-md-6 mb-3 position-relative">
+                        <div class="col-md-{% if not es_invitacion_academia %}4{% else %}6{% endif %} mb-3 position-relative">
                             <label class="form-label fw-semibold text-secondary">Número de Cédula</label>
                             {{ form.nro_cedula }}
                             <ul id="cedula_suggestions" class="list-group position-absolute w-100 shadow" style="display: none; z-index: 1000; top: 100%; max-height: 200px; overflow-y: auto;"></ul>
@@ -100,9 +139,21 @@
                                 <div class="text-danger small mt-1">{{ form.nro_cedula.errors|first }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-semibold text-secondary">Número de Camiseta</label>
+                        {% if not es_invitacion_academia %}
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-semibold text-secondary">
+                                Fecha de Nacimiento{% if edad_requerida %} <span class="text-danger">*</span>{% endif %}
+                            </label>
+                            {{ form.fecha_nacimiento }}
+                            {% if form.fecha_nacimiento.errors %}
+                                <div class="text-danger small mt-1">{{ form.fecha_nacimiento.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        <div class="col-md-{% if not es_invitacion_academia %}4{% else %}6{% endif %} mb-3">
+                            <label class="form-label fw-semibold text-secondary">Número de Camiseta (Dorsal)</label>
                             {{ form.numero_camiseta }}
+                            <div id="feedbackDorsalEnVivo" class="small fw-semibold mt-1 d-none"></div>
                             {% if form.numero_camiseta.errors %}
                                 <div class="text-danger small mt-1">{{ form.numero_camiseta.errors|first }}</div>
                             {% endif %}
@@ -548,5 +599,110 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 });
+
+{% if es_invitacion_academia %}
+const OPCIONES_CATEGORIAS_ACAD = {{ opciones_categorias_json|safe }};
+const OPCIONES_MAP_ACAD = {};
+OPCIONES_CATEGORIAS_ACAD.forEach(o => { OPCIONES_MAP_ACAD[String(o.torneo_id)] = o; });
+
+function calcularEdadExacta(fechaStr) {
+    if (!fechaStr) return null;
+    const parts = fechaStr.split('-');
+    if (parts.length !== 3) return null;
+    const y = parseInt(parts[0], 10), m = parseInt(parts[1], 10) - 1, d = parseInt(parts[2], 10);
+    const hoy = new Date();
+    let edad = hoy.getFullYear() - y;
+    const diffM = hoy.getMonth() - m;
+    if (diffM < 0 || (diffM === 0 && hoy.getDate() < d)) edad--;
+    return { edad, anio: y };
+}
+
+function validarEdadYDorsalesEnVivo() {
+    const selCat = document.getElementById('id_categoria_torneo');
+    const inpFecha = document.getElementById('id_fecha_nacimiento');
+    const inpDorsal = document.getElementById('id_numero_camiseta');
+    const fbEdad = document.getElementById('feedbackEdadCategoria');
+    const infoDorsales = document.getElementById('infoDorsalesOcupados');
+    const fbDorsal = document.getElementById('feedbackDorsalEnVivo');
+
+    const op = selCat && selCat.value ? OPCIONES_MAP_ACAD[String(selCat.value)] : null;
+    let edadValida = true;
+    let dorsalValido = true;
+
+    if (op) {
+        if (op.dorsales_ocupados && op.dorsales_ocupados.length > 0) {
+            infoDorsales.innerHTML = `<i class="fa-solid fa-shirt me-1"></i>Dorsales ya ocupados en <strong>${op.categoria_nombre}</strong>: ${op.dorsales_ocupados.map(n => '#' + n).join(', ')}`;
+            infoDorsales.classList.remove('d-none');
+        } else {
+            infoDorsales.classList.add('d-none');
+        }
+
+        if (inpDorsal && inpDorsal.value) {
+            const num = parseInt(inpDorsal.value, 10);
+            if (op.dorsales_ocupados && op.dorsales_ocupados.includes(num)) {
+                dorsalValido = false;
+                fbDorsal.className = 'small fw-semibold mt-1 text-danger';
+                fbDorsal.innerHTML = `<i class="fa-solid fa-circle-xmark me-1"></i>El dorsal #${num} ya está ocupado en ${op.categoria_nombre}. Elige otro número.`;
+            } else {
+                fbDorsal.className = 'small fw-semibold mt-1 text-success';
+                fbDorsal.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i>Dorsal #${num} disponible en ${op.categoria_nombre}.`;
+            }
+        } else if (fbDorsal) {
+            fbDorsal.classList.add('d-none');
+        }
+
+        const calc = inpFecha ? calcularEdadExacta(inpFecha.value) : null;
+        if (calc) {
+            if (op.edad_maxima && calc.edad > op.edad_maxima) {
+                edadValida = false;
+                fbEdad.className = 'mt-3 small fw-semibold alert alert-danger py-2 px-3 mb-0';
+                fbEdad.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1.5"></i>El jugador tiene <strong>${calc.edad} años</strong> y supera el límite de <strong>${op.edad_maxima} años</strong> para ${op.categoria_nombre}.`;
+            } else if (op.anio_nacimiento_min && calc.anio < op.anio_nacimiento_min) {
+                edadValida = false;
+                fbEdad.className = 'mt-3 small fw-semibold alert alert-danger py-2 px-3 mb-0';
+                fbEdad.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1.5"></i>Nacido en <strong>${calc.anio}</strong>: para ${op.categoria_nombre} solo se permiten nacidos desde <strong>${op.anio_nacimiento_min}</strong>.`;
+            } else {
+                fbEdad.className = 'mt-3 small fw-semibold alert alert-success py-2 px-3 mb-0';
+                fbEdad.innerHTML = `<i class="fa-solid fa-circle-check me-1.5"></i>Edad calculada: <strong>${calc.edad} años</strong> — Apto para <strong>${op.categoria_nombre}</strong>.`;
+            }
+        } else {
+            fbEdad.classList.add('d-none');
+        }
+    } else {
+        if (fbEdad) fbEdad.classList.add('d-none');
+        if (infoDorsales) infoDorsales.classList.add('d-none');
+        if (fbDorsal) fbDorsal.classList.add('d-none');
+    }
+    return { edadValida, dorsalValido };
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const inpFecha = document.getElementById('id_fecha_nacimiento');
+    const inpDorsal = document.getElementById('id_numero_camiseta');
+    if (inpFecha) {
+        inpFecha.setAttribute('required', 'required');
+        inpFecha.addEventListener('change', validarEdadYDorsalesEnVivo);
+    }
+    if (inpDorsal) {
+        inpDorsal.addEventListener('input', validarEdadYDorsalesEnVivo);
+    }
+    const formEl = document.getElementById('formRegistroJugador');
+    if (formEl) {
+        formEl.addEventListener('submit', function(e) {
+            const res = validarEdadYDorsalesEnVivo();
+            if (!res.edadValida) {
+                e.preventDefault();
+                alert('La edad del jugador no cumple con el límite permitido para la categoría seleccionada.');
+                return;
+            }
+            if (!res.dorsalValido) {
+                e.preventDefault();
+                alert('El dorsal seleccionado ya está ocupado en esta categoría. Por favor elige otro número.');
+                return;
+            }
+        });
+    }
+});
+{% endif %}
 </script>
 {% endblock %}

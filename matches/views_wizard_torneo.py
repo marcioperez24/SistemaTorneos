@@ -376,6 +376,7 @@ def detalle_campeonato_view(request, campeonato_id):
             key = eq.academia.nombre if eq.academia else eq.nombre
             if key not in academias_dict:
                 academias_dict[key] = {
+                    'academia_id': eq.academia_id,
                     'nombre': key,
                     'logo': (eq.academia.logo.url if eq.academia and eq.academia.logo else (eq.logo.url if eq.logo else None)),
                     'categorias': []
@@ -396,9 +397,14 @@ def detalle_campeonato_view(request, campeonato_id):
             'equipos': eqs,
         })
 
+    nuevo_enlace = request.session.pop('nuevo_enlace', None)
+    request.session.pop('nuevo_enlace_academia_id', None)
+    request.session.pop('nuevo_enlace_equipo_id', None)
+
     context = {
         'campeonato': campeonato,
         'es_gestor': es_gestor,
+        'nuevo_enlace': nuevo_enlace,
         'categorias_resumen': categorias_resumen,
         'academias_participantes': sorted(academias_dict.values(), key=lambda x: x['nombre']),
         'academias_org': Academia.objects.filter(organizacion=org).order_by('nombre'),

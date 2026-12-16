@@ -66,6 +66,26 @@
         </div>
     </div>
 
+    <!-- Banner de Enlace Único recién generado -->
+    {% if nuevo_enlace %}
+    <div class="alert alert-success border-0 shadow-sm rounded-4 p-3 mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div class="flex-grow-1">
+            <div class="fw-bold text-success-emphasis mb-1">
+                <i class="fa-solid fa-link me-1.5"></i>¡Enlace Único de Inscripción Generado! (Válido 72h)
+            </div>
+            <input type="text" class="form-control form-control-sm font-monospace fw-bold bg-white" id="campInviteLink" value="{{ nuevo_enlace }}" readonly>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold" onclick="navigator.clipboard.writeText(document.getElementById('campInviteLink').value); this.textContent='¡Copiado!';">
+                <i class="fa-regular fa-copy me-1"></i>Copiar
+            </button>
+            <a href="https://wa.me/?text={{ '¡Hola! Inscribe al jugador en nuestra academia eligiendo su categoría aquí: '|urlencode }}{{ nuevo_enlace|urlencode }}" target="_blank" class="btn btn-sm btn-success rounded-pill px-3 fw-bold">
+                <i class="fa-brands fa-whatsapp me-1"></i>WhatsApp
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Sección 1: Categorías del Campeonato (Sub-Torneos independientes) -->
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="fw-bold text-dark mb-0">
@@ -197,7 +217,16 @@
                                     {% endfor %}
                                 </div>
                             </td>
-                            <td class="text-end pe-4 fw-bold text-dark">{{ ac.categorias|length }}</td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex align-items-center gap-2">
+                                    <span class="fw-bold text-dark">{{ ac.categorias|length }}</span>
+                                    {% if es_gestor and ac.academia_id %}
+                                        <a href="{% url 'generar_invitacion_academia' ac.academia_id %}?campeonato_id={{ campeonato.id }}&next={{ request.path|urlencode }}" class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fs-9 fw-semibold" title="Generar 1 solo link para todas las categorías de {{ ac.nombre }}">
+                                            <i class="fa-solid fa-link me-1"></i>Enlace Único
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>

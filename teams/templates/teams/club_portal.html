@@ -349,9 +349,73 @@
             </div>
         </div>
     {% else %}
-        <!-- Rejilla de Tarjetas (Cards) de Equipos -->
+        <!-- Rejilla de Tarjetas (Cards) de Academias Unificadas y Equipos -->
         <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4 mb-5">
-            {% for equipo in equipos %}
+            {% for ac in academias_agrupadas %}
+            <div class="col">
+                <div class="card team-card h-100 position-relative overflow-hidden border-primary-subtle">
+                    <div class="team-card-banner">
+                        <span class="badge bg-primary rounded-pill px-2.5 py-1 position-absolute top-0 end-0 m-3" style="font-size: 0.7rem;">
+                            <i class="fa-solid fa-graduation-cap me-1"></i>Academia ({{ ac.equipos|length }} cat.)
+                        </span>
+                        <div class="team-logo-box">
+                            {% if ac.academia.logo %}
+                                <img src="{{ ac.academia.logo.url }}" alt="{{ ac.academia.nombre }}" class="shadow-sm" loading="lazy" decoding="async">
+                            {% else %}
+                                <div class="team-logo-fallback shadow-sm">
+                                    {{ ac.academia.nombre|slice:":2"|upper }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <h3 class="h4 fw-bold text-dark mb-1">{{ ac.academia.nombre }}</h3>
+                        <div class="d-flex flex-wrap justify-content-center gap-1 mt-2">
+                            {% for eq_cat in ac.equipos %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 rounded-pill" style="font-size: 0.74rem;">
+                                    {{ eq_cat.categoria.nombre|default:"General" }}{% if eq_cat.categoria and eq_cat.categoria.edad_maxima %} (≤{{ eq_cat.categoria.edad_maxima }}){% endif %}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="card-body p-3.5 d-flex flex-column justify-content-between">
+                        <div class="d-flex align-items-center justify-content-around bg-light rounded-3 py-2 px-3 mb-3 text-center">
+                            <div>
+                                <small class="text-muted d-block text-uppercase font-monospace" style="font-size: 0.7rem;">Jugadores Totales</small>
+                                <strong class="text-primary fs-6"><i class="fa-solid fa-users me-1"></i>{{ ac.total_jugadores }} / {{ ac.total_cupos }}</strong>
+                            </div>
+                            <div class="vr opacity-25"></div>
+                            <div>
+                                <small class="text-muted d-block text-uppercase font-monospace" style="font-size: 0.7rem;">Categorías</small>
+                                <strong class="text-dark fs-6">{{ ac.equipos|length }}</strong>
+                            </div>
+                        </div>
+
+                        {% if request.user.role != 'jugador' %}
+                        <a href="{% url 'generar_invitacion_academia' ac.academia.id %}" class="btn btn-primary w-100 py-2.5 fw-bold shadow-sm mb-3 d-flex align-items-center justify-content-center gap-2" style="border-radius: 12px;">
+                            <i class="fa-solid fa-link"></i>
+                            <span>Generar Enlace Único (Todas las Cat.)</span>
+                        </a>
+                        {% endif %}
+
+                        <div>
+                            <small class="text-muted fw-bold text-uppercase d-block mb-2" style="font-size: 0.7rem;">
+                                <i class="fa-solid fa-layer-group me-1 text-primary"></i>Administrar Plantilla por Categoría:
+                            </small>
+                            <div class="d-flex flex-wrap gap-1.5">
+                                {% for eq_cat in ac.equipos %}
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 0.76rem;" data-bs-toggle="modal" data-bs-target="#modalEquipo{{ eq_cat.id }}">
+                                        <span>{{ eq_cat.categoria.nombre|default:"General" }}</span>
+                                        <span class="badge bg-primary text-white rounded-pill">{{ eq_cat.jugadores.all|length }}</span>
+                                    </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            {% for equipo in equipos_independientes %}
             <div class="col">
                 <div class="card team-card h-100 position-relative overflow-hidden">
                     <!-- Banner Superior de la Card con Logo -->

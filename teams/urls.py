@@ -19,6 +19,7 @@ urlpatterns = [
     path('equipo/cargar-excel/', views.cargar_equipos_excel, name='cargar_equipos_excel'),
     path('equipo/<int:equipo_id>/editar/', views.editar_equipo, name='editar_equipo'),
     path('equipo/<int:equipo_id>/invitar/', views.generar_invitacion, name='generar_invitacion'),
+    path('academia/<int:academia_id>/invitar/', views.generar_invitacion_academia, name='generar_invitacion_academia'),
     
     # Registro de Jugador via Token
     path('invitacion/<uuid:token>/', views.registro_jugador, name='registro_jugador'),

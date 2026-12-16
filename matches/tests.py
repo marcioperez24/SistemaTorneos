@@ -2232,6 +2232,55 @@ class CampeonatoAcademiasWizardTests(TestCase):
         # En el mismo torneo (Sub-10) no dispara conflicto de "otra categoría"
         self.assertIsNone(_validar_jugador_categoria_unica(kid, "99887766", t10))
 
+    def test_enlace_unico_academia_edad_dorsal_y_tarjeta_unificada(self):
+        from datetime import date
+        from matches.models import Campeonato
+        from teams.models import Academia, InvitacionEquipo, FichaJugador
+        from teams.views import _validar_edad_categoria
+
+        camp = Campeonato.objects.create(organizacion=self.org, nombre="Copa Unica", un_jugador_una_categoria=True)
+        c10 = Categoria.objects.create(organizacion=self.org, nombre="Sub-10 Edad", edad_maxima=10)
+        c12 = Categoria.objects.create(organizacion=self.org, nombre="Sub-12 Edad", edad_maxima=12)
+        t10 = Torneo.objects.create(organizacion=self.org, campeonato=camp, nombre="Copa Unica - Sub-10", tipo='liga', categoria=c10)
+        t12 = Torneo.objects.create(organizacion=self.org, campeonato=camp, nombre="Copa Unica - Sub-12", tipo='liga', categoria=c12)
+
+        acad = Academia.objects.create(organizacion=self.org, nombre="Sutiaba Unica", dirigente=self.user)
+        eq10 = Equipo.objects.create(organizacion=self.org, academia=acad, nombre="Sutiaba Unica", categoria=c10, dirigente=self.user)
+        eq12 = Equipo.objects.create(organizacion=self.org, academia=acad, nombre="Sutiaba Unica", categoria=c12, dirigente=self.user)
+        t10.equipos.add(eq10)
+        t12.equipos.add(eq12)
+
+        # 1. Portal del Club agrupa Sutiaba en 1 sola tarjeta unificada de Academia
+        resp_portal = self.client.get('/')
+        self.assertEqual(resp_portal.status_code, 200)
+        self.assertEqual(len(resp_portal.context['academias_agrupadas']), 1)
+        self.assertEqual(len(resp_portal.context['equipos_independientes']), 0)
+
+        # 2. Generar 1 solo enlace unificado para toda la academia
+        resp_inv = self.client.get(f'/academia/{acad.id}/invitar/')
+        self.assertEqual(resp_inv.status_code, 302)
+        inv = InvitacionEquipo.objects.get(academia=acad, activo=True)
+        resp_form = self.client.get(f'/invitacion/{inv.token}/')
+        self.assertEqual(resp_form.status_code, 200)
+        self.assertTrue(resp_form.context['es_invitacion_academia'])
+        self.assertEqual(len(resp_form.context['opciones_categorias']), 2)
+
+        # 3. Validación de edad por categoría
+        hoy = timezone.localdate()
+        fn_9 = date(hoy.year - 9, hoy.month, min(hoy.day, 28))
+        fn_11 = date(hoy.year - 11, hoy.month, min(hoy.day, 28))
+        self.assertIsNone(_validar_edad_categoria(fn_9, c10))
+        self.assertIsNotNone(_validar_edad_categoria(fn_11, c10))  # 11 años > Sub-10
+        self.assertIsNone(_validar_edad_categoria(fn_11, c12))     # 11 años <= Sub-12
+
+        # 4. Dorsal #10 permitido en Sub-10 y también en Sub-12 (distintas categorías de misma academia)
+        u1 = User.objects.create_user(username="n10_a", email="n10a@t.com", password="p", role="jugador")
+        u2 = User.objects.create_user(username="n12_a", email="n12a@t.com", password="p", role="jugador")
+        FichaJugador.objects.create(user=u1, organizacion=self.org, equipo=eq10, torneo=t10, numero_camiseta=10, fecha_nacimiento=fn_9)
+        FichaJugador.objects.create(user=u2, organizacion=self.org, equipo=eq12, torneo=t12, numero_camiseta=10, fecha_nacimiento=fn_11)
+        self.assertEqual(FichaJugador.objects.filter(numero_camiseta=10).count(), 2)
+
+
 
 
 
