@@ -498,7 +498,7 @@ document.addEventListener('DOMContentLoaded', function() {
         cedulaInput.addEventListener("input", function() {
             const cedula = cedulaInput.value.trim();
             if (cedula.length >= 3) {
-                fetch(`/buscar-cedula/?cedula=${cedula}`)
+                fetch(`/buscar-cedula/?cedula=${encodeURIComponent(cedula)}&org_id={{ equipo.organizacion_id|default:'' }}`)
                     .then(response => response.json())
                     .then(data => {
                         suggestionsList.innerHTML = '';

@@ -757,15 +757,31 @@ def registro_jugador(request, token):
             equipo_destino, torneo_destino = opciones_map[sel_tid]
 
         nro_cedula = request.POST.get('nro_cedula', '').strip()
+        first_name_in = (request.POST.get('first_name') or '').strip().upper()
+        last_name_in = (request.POST.get('last_name') or '').strip().upper()
         existing_user = None
-        if nro_cedula:
-            f_jug = FichaJugador.objects.filter(nro_cedula=nro_cedula).first()
-            if f_jug and f_jug.user and not f_jug.user.is_superuser and f_jug.user.role == tipo:
-                existing_user = f_jug.user
-            else:
-                f_dt = FichaDT.objects.filter(nro_cedula=nro_cedula).first()
-                if f_dt and f_dt.user and not f_dt.user.is_superuser and f_dt.user.role == tipo:
-                    existing_user = f_dt.user
+        if nro_cedula and not es_participante_autenticado:
+            # Aislar estrictamente por organización y verificar coincidencia de nombre
+            # para nunca mezclar ni sobrescribir a otra persona distinta (ej. hermanos o pruebas)
+            qs_jug = FichaJugador.objects.filter(nro_cedula=nro_cedula, organizacion=org).select_related('user')
+            for f_jug in qs_jug:
+                u_cand = f_jug.user
+                if u_cand and not u_cand.is_superuser and not u_cand.is_staff and u_cand.role == tipo:
+                    u_fn = (u_cand.first_name or '').strip().upper()
+                    u_ln = (u_cand.last_name or '').strip().upper()
+                    if (not first_name_in and not last_name_in) or (u_fn == first_name_in and u_ln == last_name_in):
+                        existing_user = u_cand
+                        break
+            if not existing_user and tipo == 'dt':
+                qs_dt = FichaDT.objects.filter(nro_cedula=nro_cedula, organizacion=org).select_related('user')
+                for f_dt in qs_dt:
+                    u_cand = f_dt.user
+                    if u_cand and not u_cand.is_superuser and not u_cand.is_staff and u_cand.role == tipo:
+                        u_fn = (u_cand.first_name or '').strip().upper()
+                        u_ln = (u_cand.last_name or '').strip().upper()
+                        if (not first_name_in and not last_name_in) or (u_fn == first_name_in and u_ln == last_name_in):
+                            existing_user = u_cand
+                            break
                     
         user_to_use = request.user if es_participante_autenticado else existing_user
         
@@ -1399,9 +1415,19 @@ def buscar_cedula(request):
     cedula = request.GET.get('cedula', '').strip()
     if not cedula or len(cedula) < 3:
         return JsonResponse({'results': []})
-        
-    fichas_jugador = FichaJugador.objects.filter(nro_cedula__startswith=cedula).select_related('user')[:5]
-    fichas_dt = FichaDT.objects.filter(nro_cedula__startswith=cedula).select_related('user')[:5]
+
+    org_id = request.GET.get('org_id') or (request.organizacion.id if getattr(request, 'organizacion', None) else None)
+    if not org_id:
+        return JsonResponse({'results': []})
+
+    fichas_jugador = FichaJugador.objects.filter(
+        organizacion_id=org_id,
+        nro_cedula__startswith=cedula
+    ).select_related('user')[:5]
+    fichas_dt = FichaDT.objects.filter(
+        organizacion_id=org_id,
+        nro_cedula__startswith=cedula
+    ).select_related('user')[:5]
     
     resultados = {}
     

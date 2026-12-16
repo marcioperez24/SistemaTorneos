@@ -165,23 +165,21 @@ class PlayerRegistrationForm(forms.ModelForm):
             email = self.cleaned_data.get('email') or f"{username}@torneos.com"
             password = self.cleaned_data.get('password') or cedula or "123456"
             
-            # 1. Buscar si ya existe un usuario por cédula en FichaJugador o FichaDT
+            # 1. Buscar si ya existe un jugador en la MISMA organización con la misma cédula Y mismo nombre
+            # (Evita fugas entre organizaciones y evita pisar a otra persona si comparten cédula o usan una de prueba)
+            fn_in = (self.cleaned_data.get('first_name') or '').strip().upper()
+            ln_in = (self.cleaned_data.get('last_name') or '').strip().upper()
             existing_user = None
-            if cedula:
-                f_jug = FichaJugador.objects.filter(nro_cedula=cedula).first()
-                if f_jug and f_jug.user and not (f_jug.user.is_superuser or f_jug.user.is_staff or f_jug.user.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
-                    existing_user = f_jug.user
-                else:
-                    f_dt = FichaDT.objects.filter(nro_cedula=cedula).first()
-                    if f_dt and f_dt.user and not (f_dt.user.is_superuser or f_dt.user.is_staff or f_dt.user.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
-                        existing_user = f_dt.user
+            if cedula and org:
+                for f_jug in FichaJugador.objects.filter(nro_cedula=cedula, organizacion=org).select_related('user'):
+                    u_cand = f_jug.user
+                    if u_cand and not (u_cand.is_superuser or u_cand.is_staff or u_cand.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
+                        u_fn = (u_cand.first_name or '').strip().upper()
+                        u_ln = (u_cand.last_name or '').strip().upper()
+                        if (not fn_in and not ln_in) or (u_fn == fn_in and u_ln == ln_in):
+                            existing_user = u_cand
+                            break
                         
-            # 2. Si no por cédula, buscar por username
-            if not existing_user:
-                u_cand = User.objects.filter(username=username).first()
-                if u_cand and not (u_cand.is_superuser or u_cand.is_staff or u_cand.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
-                    existing_user = u_cand
-                    
             if existing_user:
                 user = existing_user
                 if self.cleaned_data.get('first_name'):
@@ -335,20 +333,18 @@ class DTRegistrationForm(forms.ModelForm):
             email = self.cleaned_data.get('email') or f"{username}@torneos.com"
             password = self.cleaned_data.get('password') or cedula or "123456"
             
+            fn_in = (self.cleaned_data.get('first_name') or '').strip().upper()
+            ln_in = (self.cleaned_data.get('last_name') or '').strip().upper()
             existing_user = None
-            if cedula:
-                f_dt = FichaDT.objects.filter(nro_cedula=cedula).first()
-                if f_dt and f_dt.user and not (f_dt.user.is_superuser or f_dt.user.is_staff or f_dt.user.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
-                    existing_user = f_dt.user
-                else:
-                    f_jug = FichaJugador.objects.filter(nro_cedula=cedula).first()
-                    if f_jug and f_jug.user and not (f_jug.user.is_superuser or f_jug.user.is_staff or f_jug.user.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
-                        existing_user = f_jug.user
-                        
-            if not existing_user:
-                u_cand = User.objects.filter(username=username).first()
-                if u_cand and not (u_cand.is_superuser or u_cand.is_staff or u_cand.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
-                    existing_user = u_cand
+            if cedula and org:
+                for f_dt in FichaDT.objects.filter(nro_cedula=cedula, organizacion=org).select_related('user'):
+                    u_cand = f_dt.user
+                    if u_cand and not (u_cand.is_superuser or u_cand.is_staff or u_cand.role in ['superadmin', 'dirigente', 'comision', 'vocal', 'arbitro', 'tesoreria', 'secretaria']):
+                        u_fn = (u_cand.first_name or '').strip().upper()
+                        u_ln = (u_cand.last_name or '').strip().upper()
+                        if (not fn_in and not ln_in) or (u_fn == fn_in and u_ln == ln_in):
+                            existing_user = u_cand
+                            break
                     
             if existing_user:
                 user = existing_user
