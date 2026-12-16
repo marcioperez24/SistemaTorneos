@@ -449,44 +449,90 @@
             </div>
             <div class="login-header text-center text-lg-start">
                 <h2>Ingreso al Sistema</h2>
-                <p>Acceso restringido para directivos, organizadores y personal de campo.</p>
+                <p>Acceso para administradores y acceso limitado con PIN para personal deportivo.</p>
             </div>
-            
-            <form method="POST">
-                {% csrf_token %}
-                {% if request.GET.next %}
-                    <input type="hidden" name="next" value="{{ request.GET.next }}">
-                {% endif %}
-                
-                <div class="form-group-custom">
-                    <label for="{{ form.username.id_for_label }}" class="form-label-custom">Usuario</label>
-                    <div class="input-group-custom">
-                        <span class="input-icon"><i class="fa-solid fa-user"></i></span>
-                        {{ form.username }}
-                    </div>
-                    {% if form.username.errors %}
-                        <div class="error-msg">{{ form.username.errors|first }}</div>
-                    {% endif %}
-                </div>
-                
-                <div class="form-group-custom">
-                    <label for="{{ form.password.id_for_label }}" class="form-label-custom">Contraseña</label>
-                    <div class="input-group-custom">
-                        <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
-                        {{ form.password }}
-                        <button type="button" class="password-toggle" onclick="togglePasswordVisibility(this)" tabindex="-1">
-                            <i class="fa-regular fa-eye"></i>
+
+            <!-- Selector de Modo de Ingreso: Sistema vs PIN -->
+            <ul class="nav nav-pills nav-fill bg-light p-1 rounded-pill mb-4 gap-1" id="loginModeTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link rounded-pill fw-bold py-2 {% if active_tab != 'pin' %}active{% endif %}" id="tab-sistema" data-bs-toggle="pill" data-bs-target="#pane-sistema" type="button" role="tab" style="font-size: 0.85rem;">
+                        <i class="fa-solid fa-user-shield me-1"></i>Administrativo
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link rounded-pill fw-bold py-2 {% if active_tab == 'pin' %}active{% endif %}" id="tab-pin" data-bs-toggle="pill" data-bs-target="#pane-pin" type="button" role="tab" style="font-size: 0.85rem;">
+                        <i class="fa-solid fa-key me-1"></i>Ingreso con PIN
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="loginModeContent">
+                <!-- PESTAÑA 1: USUARIO DEL SISTEMA -->
+                <div class="tab-pane fade {% if active_tab != 'pin' %}show active{% endif %}" id="pane-sistema" role="tabpanel">
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="login_mode" value="sistema">
+                        {% if request.GET.next %}
+                            <input type="hidden" name="next" value="{{ request.GET.next }}">
+                        {% endif %}
+                        
+                        <div class="form-group-custom">
+                            <label for="{{ form.username.id_for_label }}" class="form-label-custom">Usuario</label>
+                            <div class="input-group-custom">
+                                <span class="input-icon"><i class="fa-solid fa-user"></i></span>
+                                {{ form.username }}
+                            </div>
+                            {% if form.username.errors %}
+                                <div class="error-msg">{{ form.username.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="form-group-custom">
+                            <label for="{{ form.password.id_for_label }}" class="form-label-custom">Contraseña</label>
+                            <div class="input-group-custom">
+                                <span class="input-icon"><i class="fa-solid fa-lock"></i></span>
+                                {{ form.password }}
+                                <button type="button" class="password-toggle" onclick="togglePasswordVisibility(this)" tabindex="-1">
+                                    <i class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                            {% if form.password.errors %}
+                                <div class="error-msg">{{ form.password.errors|first }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <button type="submit" class="btn-login">
+                            <i class="fa-solid fa-right-to-bracket me-2"></i>Iniciar Sesión
                         </button>
-                    </div>
-                    {% if form.password.errors %}
-                        <div class="error-msg">{{ form.password.errors|first }}</div>
-                    {% endif %}
+                    </form>
                 </div>
-                
-                <button type="submit" class="btn-login">
-                        <i class="fa-solid fa-right-to-bracket me-2"></i>Iniciar Sesión
-                </button>
-            </form>
+
+                <!-- PESTAÑA 2: INGRESO CON PIN (JUGADORES / DT / VOCALES / ÁRBITROS) -->
+                <div class="tab-pane fade {% if active_tab == 'pin' %}show active{% endif %}" id="pane-pin" role="tabpanel">
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="login_mode" value="pin">
+                        {% if request.GET.next %}
+                            <input type="hidden" name="next" value="{{ request.GET.next }}">
+                        {% endif %}
+
+                        <div class="form-group-custom">
+                            <label for="id_pin_acceso" class="form-label-custom">PIN de Acceso (6 dígitos)</label>
+                            <div class="input-group-custom">
+                                <span class="input-icon"><i class="fa-solid fa-hashtag"></i></span>
+                                <input type="text" name="pin_acceso" id="id_pin_acceso" class="form-control text-center fw-bold" maxlength="12" inputmode="numeric" placeholder="Ej. 482910" style="letter-spacing: 0.35rem; font-size: 1.25rem;" required>
+                            </div>
+                            <small class="text-muted d-block mt-2" style="font-size: 0.8rem;">
+                                Para jugadores, entrenadores, vocales de campo y árbitros con PIN habilitado por el administrador.
+                            </small>
+                        </div>
+
+                        <button type="submit" class="btn-login mt-3">
+                            <i class="fa-solid fa-key me-2"></i>Ingresar con PIN
+                        </button>
+                    </form>
+                </div>
+            </div>
                         <div class="notice-card">
                     <p><strong>¿Eres un Jugador?</strong> Pídele al dirigente de tu club el enlace de invitación para registrarte y carnetizarte en línea.</p>
                 </div>

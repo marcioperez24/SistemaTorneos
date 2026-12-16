@@ -14,13 +14,20 @@ def gestion_usuarios(request):
 
     base_qs = User.objects.filter(organizaciones__organizacion=request.organizacion).distinct()
 
-    # Separar usuarios de staff/operadores de los jugadores deportivos
-    usuarios_staff = list(base_qs.exclude(role='jugador').order_by('-id'))
-    usuarios_jugadores = list(base_qs.filter(role='jugador').prefetch_related('fichas_jugador__equipo').order_by('-id'))
-    todos_los_usuarios = usuarios_staff + usuarios_jugadores
+    # Separar estrictamente Usuarios del Sistema (administrativos) vs. Personal Deportivo (acceso limitado por PIN)
+    roles_no_sistema = ('jugador', 'dt', 'vocal', 'arbitro')
+    usuarios_staff = list(
+        base_qs.filter(es_usuario_sistema=True).exclude(role__in=roles_no_sistema).order_by('-id')
+    )
+    personal_deportivo = list(
+        base_qs.filter(es_usuario_sistema=False)
+        .prefetch_related('fichas_jugador__equipo', 'fichas_dt__equipo')
+        .order_by('-acceso_pin_activo', 'role', '-id')
+    )
+    todos_los_usuarios = usuarios_staff
 
-    # Roles disponibles para crear usuarios de gestión (excluimos jugador)
-    role_choices_crear = [c for c in User.ROLE_CHOICES if c[0] != 'jugador']
+    # Roles disponibles para crear usuarios del sistema (excluimos jugadores, DTs, vocales y árbitros)
+    role_choices_crear = [c for c in User.ROLE_CHOICES if c[0] not in roles_no_sistema]
     role_choices = User.ROLE_CHOICES
     
     modules = [
@@ -60,10 +67,13 @@ def gestion_usuarios(request):
 
     context = {
         'usuarios_staff': usuarios_staff,
-        'usuarios_jugadores': usuarios_jugadores,
+        'personal_deportivo': personal_deportivo,
+        'usuarios_jugadores': personal_deportivo,
         'todos_los_usuarios': todos_los_usuarios,
         'total_staff': len(usuarios_staff),
-        'total_jugadores': len(usuarios_jugadores),
+        'total_personal': len(personal_deportivo),
+        'total_pines_activos': sum(1 for p in personal_deportivo if p.acceso_pin_activo),
+        'total_jugadores': len(personal_deportivo),
         'total_todos': len(todos_los_usuarios),
         'role_choices': role_choices,
         'role_choices_crear': role_choices_crear,
@@ -71,6 +81,43 @@ def gestion_usuarios(request):
         'permisos_roles': permisos_roles,
     }
     return render(request, 'users/gestion_usuarios.html', context)
+
+
+@login_required
+def generar_pin_personal(request, user_id):
+    if not request.user.has_module_access('usuarios'):
+        messages.error(request, "No tienes permisos para administrar PINs de acceso.")
+        return redirect('club_portal')
+
+    if request.method == 'POST':
+        persona = get_object_or_404(User, id=user_id, organizaciones__organizacion=request.organizacion)
+        pin = persona.generar_pin_acceso(activar=True)
+        nombre = persona.get_full_name() or persona.username
+        messages.success(
+            request,
+            f"PIN de acceso limitado generado para {nombre} ({persona.get_role_display()}): {pin}"
+        )
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect('gestion_usuarios')
+
+
+@login_required
+def revocar_pin_personal(request, user_id):
+    if not request.user.has_module_access('usuarios'):
+        messages.error(request, "No tienes permisos para administrar PINs de acceso.")
+        return redirect('club_portal')
+
+    if request.method == 'POST':
+        persona = get_object_or_404(User, id=user_id, organizaciones__organizacion=request.organizacion)
+        persona.revocar_pin_acceso()
+        nombre = persona.get_full_name() or persona.username
+        messages.info(request, f"Acceso por PIN revocado para {nombre}.")
+    next_url = request.POST.get('next')
+    if next_url:
+        return redirect(next_url)
+    return redirect('gestion_usuarios')
 
 @login_required
 def crear_usuario(request):

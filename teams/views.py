@@ -56,13 +56,47 @@ def login_view(request):
         if next_url and next_url not in ['/', '/login/', '/login']:
             return redirect(next_url)
         return redirect(get_user_home_url(request.user))
+
+    active_tab = 'sistema'
     if request.method == 'POST':
+        login_mode = request.POST.get('login_mode', 'sistema')
+        if login_mode == 'pin':
+            active_tab = 'pin'
+            pin = (request.POST.get('pin_acceso') or '').strip()
+            if not pin:
+                messages.error(request, "Ingresa tu PIN de acceso de 6 dígitos.")
+                return render(request, 'teams/login.html', {'form': AuthenticationForm(), 'active_tab': 'pin', 'hide_navbar': True})
+
+            from django.contrib.auth import get_user_model
+            UserModel = get_user_model()
+            user = UserModel.objects.filter(pin_acceso=pin, acceso_pin_activo=True, is_active=True).first()
+            if user is not None:
+                login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+                # Asignar automáticamente su organización activa
+                uo = user.organizaciones.filter(activo=True).select_related('organizacion').first()
+                if uo:
+                    request.session['current_organizacion_id'] = uo.organizacion_id
+                messages.success(request, f"¡Bienvenido, {user.get_full_name() or user.username}!")
+                next_url = request.GET.get('next') or request.POST.get('next')
+                if next_url and next_url not in ['/', '/login/', '/login']:
+                    return redirect(next_url)
+                return redirect(get_user_home_url(user))
+            else:
+                messages.error(request, "PIN inválido o desactivado. Solicita un PIN activo al administrador.")
+                return render(request, 'teams/login.html', {'form': AuthenticationForm(), 'active_tab': 'pin', 'hide_navbar': True})
+
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             username = form.cleaned_data.get('username')
             password = form.cleaned_data.get('password')
             user = authenticate(username=username, password=password)
             if user is not None:
+                if not (user.es_usuario_sistema or user.is_superuser or user.is_staff):
+                    messages.warning(
+                        request,
+                        "Tu perfil corresponde a jugador o personal deportivo. Usa la pestaña 'Ingreso con PIN' con el código asignado por el administrador."
+                    )
+                    return render(request, 'teams/login.html', {'form': AuthenticationForm(), 'active_tab': 'pin', 'hide_navbar': True})
                 login(request, user)
                 messages.success(request, f"¡Bienvenido, {user.username}!")
                 next_url = request.GET.get('next') or request.POST.get('next')
@@ -73,7 +107,7 @@ def login_view(request):
             messages.error(request, "Usuario o contraseña incorrectos.")
     else:
         form = AuthenticationForm()
-    return render(request, 'teams/login.html', {'form': form, 'hide_navbar': True})
+    return render(request, 'teams/login.html', {'form': form, 'active_tab': active_tab, 'hide_navbar': True})
 
 def logout_view(request):
     logout(request)

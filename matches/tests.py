@@ -2281,6 +2281,83 @@ class CampeonatoAcademiasWizardTests(TestCase):
         self.assertEqual(FichaJugador.objects.filter(numero_camiseta=10).count(), 2)
 
 
+class SeparacionUsuariosYPinTests(TestCase):
+    def setUp(self):
+        self.org = Organizacion.objects.create(nombre="Liga Seguridad PIN")
+        self.admin = User.objects.create_user(
+            username="admin_pin", email="admin@pin.com", password="pass",
+            role="superadmin", es_usuario_sistema=True
+        )
+        UsuarioOrganizacion.objects.create(usuario=self.admin, organizacion=self.org, rol="superadmin")
+
+        self.vocal = User.objects.create_user(
+            username="vocal_campo_1", email="vocal@pin.com", password="pass",
+            role="vocal", es_usuario_sistema=False, acceso_pin_activo=False
+        )
+        UsuarioOrganizacion.objects.create(usuario=self.vocal, organizacion=self.org, rol="vocal")
+
+    def test_usuarios_sistema_no_mezcla_personal_deportivo_y_pin_funciona(self):
+        from django.urls import reverse
+        # 1. Admin entra a Gestión de Usuarios: vocal NO aparece en usuarios_staff, sí en personal_deportivo
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session['current_organizacion_id'] = self.org.id
+        session.save()
+
+        resp = self.client.get(reverse('gestion_usuarios'))
+        self.assertEqual(resp.status_code, 200)
+        staff_ids = [u.id for u in resp.context['usuarios_staff']]
+        personal_ids = [u.id for u in resp.context['personal_deportivo']]
+        self.assertIn(self.admin.id, staff_ids)
+        self.assertNotIn(self.vocal.id, staff_ids)
+        self.assertIn(self.vocal.id, personal_ids)
+
+        # 2. Activar PIN para el vocal
+        resp_pin = self.client.post(reverse('generar_pin_personal', args=[self.vocal.id]))
+        self.assertEqual(resp_pin.status_code, 302)
+        self.vocal.refresh_from_db()
+        self.assertTrue(self.vocal.acceso_pin_activo)
+        self.assertEqual(len(self.vocal.pin_acceso), 6)
+
+        # 3. Cerrar sesión admin y probar login
+        self.client.logout()
+
+        # 3a. Vocal NO puede entrar por login administrativo (usuario/contraseña)
+        resp_block = self.client.post(reverse('login'), {
+            'login_mode': 'sistema',
+            'username': 'vocal_campo_1',
+            'password': 'pass',
+        })
+        self.assertEqual(resp_block.status_code, 200)
+        self.assertFalse(resp_block.wsgi_request.user.is_authenticated)
+
+        # 3b. Vocal SÍ puede entrar por PIN
+        resp_ok = self.client.post(reverse('login'), {
+            'login_mode': 'pin',
+            'pin_acceso': self.vocal.pin_acceso,
+        })
+        self.assertEqual(resp_ok.status_code, 302)
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.vocal.id)
+
+        # 4. Revocar PIN impide el ingreso nuevamente
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session['current_organizacion_id'] = self.org.id
+        session.save()
+        self.client.post(reverse('revocar_pin_personal', args=[self.vocal.id]))
+        self.vocal.refresh_from_db()
+        self.assertFalse(self.vocal.acceso_pin_activo)
+
+        self.client.logout()
+        resp_rev = self.client.post(reverse('login'), {
+            'login_mode': 'pin',
+            'pin_acceso': self.vocal.pin_acceso,
+        })
+        self.assertEqual(resp_rev.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+
+
 
 
 

@@ -7,6 +7,8 @@ urlpatterns = [
     path('usuarios/crear/', views.crear_usuario, name='crear_usuario'),
     path('usuarios/<int:user_id>/editar/', views.editar_usuario, name='editar_usuario'),
     path('usuarios/<int:user_id>/eliminar/', views.eliminar_usuario, name='eliminar_usuario'),
+    path('usuarios/<int:user_id>/pin/generar/', views.generar_pin_personal, name='generar_pin_personal'),
+    path('usuarios/<int:user_id>/pin/revocar/', views.revocar_pin_personal, name='revocar_pin_personal'),
     path('roles/guardar_permisos/', views.guardar_permisos, name='guardar_permisos'),
     
     # Torre de Control

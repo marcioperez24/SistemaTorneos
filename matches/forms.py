@@ -47,7 +47,9 @@ class ArbitroForm(forms.ModelForm):
             first_name=self.cleaned_data['first_name'],
             last_name=self.cleaned_data['last_name'],
             role='arbitro',
-            telefono=self.cleaned_data.get('telefono')
+            telefono=self.cleaned_data.get('telefono'),
+            es_usuario_sistema=False,
+            acceso_pin_activo=False
         )
         return user
 
@@ -96,7 +98,9 @@ class VocalForm(forms.ModelForm):
             first_name=self.cleaned_data['first_name'],
             last_name=self.cleaned_data['last_name'],
             role='vocal',
-            telefono=self.cleaned_data.get('telefono')
+            telefono=self.cleaned_data.get('telefono'),
+            es_usuario_sistema=False,
+            acceso_pin_activo=False
         )
         return user
 

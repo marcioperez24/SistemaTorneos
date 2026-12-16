@@ -206,7 +206,9 @@ class PlayerRegistrationForm(forms.ModelForm):
                     password=password,
                     first_name=self.cleaned_data.get('first_name', ''),
                     last_name=self.cleaned_data.get('last_name', ''),
-                    role='jugador'
+                    role='jugador',
+                    es_usuario_sistema=False,
+                    acceso_pin_activo=False
                 )
                 if self.cleaned_data.get('telefono'):
                     user.telefono = self.cleaned_data['telefono']
@@ -372,7 +374,9 @@ class DTRegistrationForm(forms.ModelForm):
                     password=password,
                     first_name=self.cleaned_data.get('first_name', ''),
                     last_name=self.cleaned_data.get('last_name', ''),
-                    role='dt'
+                    role='dt',
+                    es_usuario_sistema=False,
+                    acceso_pin_activo=False
                 )
                 if self.cleaned_data.get('telefono'):
                     user.telefono = self.cleaned_data['telefono']

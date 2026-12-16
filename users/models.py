@@ -16,11 +16,46 @@ class CustomUser(AbstractUser):
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='espectador')
     telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono")
+    es_usuario_sistema = models.BooleanField(
+        default=True,
+        verbose_name="Es Usuario del Sistema",
+        help_text="True para administradores/gestores con usuario y contraseña. False para jugadores, DTs, vocales y árbitros."
+    )
+    pin_acceso = models.CharField(
+        max_length=12,
+        blank=True,
+        null=True,
+        unique=True,
+        verbose_name="PIN de Acceso Limitado"
+    )
+    acceso_pin_activo = models.BooleanField(
+        default=False,
+        verbose_name="Acceso por PIN Activo"
+    )
+
+    ROLES_PERSONAL_DEPORTIVO = ('jugador', 'dt', 'vocal', 'arbitro')
 
     def save(self, *args, **kwargs):
         if self.is_superuser:
             self.role = 'superadmin'
+            self.es_usuario_sistema = True
         super().save(*args, **kwargs)
+
+    def generar_pin_acceso(self, activar=True):
+        """Genera un PIN numérico único de 6 dígitos para ingreso limitado."""
+        import secrets
+        for _ in range(50):
+            candidato = f"{secrets.randbelow(900000) + 100000}"
+            if not CustomUser.objects.filter(pin_acceso=candidato).exclude(pk=self.pk).exists():
+                self.pin_acceso = candidato
+                self.acceso_pin_activo = activar
+                self.save(update_fields=['pin_acceso', 'acceso_pin_activo'])
+                return candidato
+        raise ValueError("No se pudo generar un PIN único. Intenta nuevamente.")
+
+    def revocar_pin_acceso(self):
+        self.acceso_pin_activo = False
+        self.save(update_fields=['acceso_pin_activo'])
 
     def get_role_in_organizacion(self, organizacion=None):
         if self.is_superuser:

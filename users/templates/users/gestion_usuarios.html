@@ -117,34 +117,34 @@
 
 <div class="container mb-5">
     <!-- Navigation Tabs -->
-    <ul class="nav nav-pills flex-column flex-sm-row nav-fill bg-white p-2 rounded-4 shadow-sm mb-4 gap-2 gap-sm-0" id="pills-tab" role="tablist">
+    <ul class="nav nav-pills flex-column flex-sm-row nav-fill bg-white p-2 rounded-4 shadow-sm mb-4 gap-2" id="pills-tab" role="tablist">
         <li class="nav-item">
-            <button class="nav-link active rounded-pill fw-semibold py-2.5 w-100" id="tab-staff" data-bs-toggle="pill" data-bs-target="#pane-staff" type="button">
-                <i class="fa-solid fa-user-shield me-2 text-primary"></i>Personal del Sistema / Operadores
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1.5 px-2">{{ total_staff }}</span>
+            <button class="nav-link active rounded-pill fw-semibold py-2 w-100" id="tab-staff" data-bs-toggle="pill" data-bs-target="#pane-staff" type="button">
+                <i class="fa-solid fa-user-shield me-2 text-primary"></i>Usuarios del Sistema
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-2 px-2">{{ total_staff }}</span>
             </button>
         </li>
         <li class="nav-item">
-            <button class="nav-link rounded-pill fw-semibold py-2.5 w-100" id="tab-jugadores" data-bs-toggle="pill" data-bs-target="#pane-jugadores" type="button">
-                <i class="fa-solid fa-futbol me-2 text-success"></i>Jugadores Deportistas
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-1.5 px-2">{{ total_jugadores }}</span>
+            <button class="nav-link rounded-pill fw-semibold py-2 w-100" id="tab-jugadores" data-bs-toggle="pill" data-bs-target="#pane-jugadores" type="button">
+                <i class="fa-solid fa-key me-2 text-success"></i>Accesos por PIN (Personal)
+                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-2 px-2">{{ total_pines_activos }} / {{ total_personal }}</span>
             </button>
         </li>
         <li class="nav-item">
-            <button class="nav-link rounded-pill fw-semibold py-2.5 w-100" id="tab-permisos" data-bs-toggle="pill" data-bs-target="#pane-permisos" type="button">
+            <button class="nav-link rounded-pill fw-semibold py-2 w-100" id="tab-permisos" data-bs-toggle="pill" data-bs-target="#pane-permisos" type="button">
                 <i class="fa-solid fa-folder-open me-2 text-warning"></i>Carpetas de Permisos por Rol
             </button>
         </li>
     </ul>
 
     <div class="tab-content" id="pills-tabContent">
-        <!-- TAB 1: PERSONAL DEL SISTEMA / STAFF -->
+        <!-- TAB 1: USUARIOS DEL SISTEMA (SOLO ADMINISTRATIVOS) -->
         <div class="tab-pane fade show active" id="pane-staff">
             <div class="card card-custom p-4 bg-white shadow-sm border-0 rounded-4">
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
                     <div>
-                        <h4 class="fw-bold text-dark mb-1"><i class="fa-solid fa-user-shield me-2 text-primary"></i>Personal Administrativo y Operativo</h4>
-                        <p class="text-muted small mb-0">Usuarios con roles de gestión (Superadmins, Dirigentes, Vocales, Árbitros, Tesoreros, DTs, etc.).</p>
+                        <h4 class="fw-bold text-dark mb-1"><i class="fa-solid fa-user-shield me-2 text-primary"></i>Usuarios del Sistema</h4>
+                        <p class="text-muted small mb-0">Solo cuentas administrativas (Administradores, Comisión Técnica, Tesorería y Dirigentes). Los jugadores, DTs, vocales y árbitros no ocupan cuenta de usuario.</p>
                     </div>
                     <div class="d-flex flex-column flex-sm-row gap-2">
                         <div class="input-group input-group-sm" style="min-width: 220px;">
@@ -224,117 +224,128 @@
             </div>
         </div>
 
-        <!-- TAB 2: JUGADORES / DEPORTISTAS -->
+        <!-- TAB 2: ACCESOS LIMITADOS POR PIN (JUGADORES, DTs, VOCALES, ÁRBITROS) -->
         <div class="tab-pane fade" id="pane-jugadores">
             <div class="card card-custom p-4 bg-white shadow-sm border-0 rounded-4">
                 <div class="alert alert-info border-0 shadow-sm mb-4 d-flex align-items-start gap-3 rounded-3" style="background: #f0f7ff; border-left: 4px solid #0284c7 !important;">
-                    <i class="fa-solid fa-circle-info fa-xl text-primary mt-1"></i>
+                    <i class="fa-solid fa-key fa-xl text-primary mt-1"></i>
                     <div>
-                        <strong class="text-dark d-block mb-1">¿Por qué los jugadores tienen usuario en la plataforma?</strong>
+                        <strong class="text-dark d-block mb-1">Acceso Opcional y Limitado por PIN</strong>
                         <span class="text-secondary small">
-                            Cada deportista registrado en un equipo cuenta con un usuario con rol <code>Jugador</code> para que pueda 
-                            <strong>iniciar sesión, descargar su carnet digital oficial, consultar estadísticas y firmar sus fichas</strong>. 
-                            Se registran automáticamente desde el enlace de inscripción del club. Desde este panel puedes buscar cualquier jugador para <strong>restablecer su contraseña</strong> o actualizar sus datos de contacto.
+                            Jugadores, Entrenadores (DT), Vocales de Campo y Árbitros <strong>no son usuarios del sistema</strong> y por defecto no tienen acceso.
+                            Si deseas permitir que alguno ingrese (con vista limitada a su rol), activa su <strong>PIN de 6 dígitos</strong> aquí y compártelo. Puedes revocarlo en cualquier momento.
                         </span>
                     </div>
                 </div>
 
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
                     <div>
-                        <h4 class="fw-bold text-dark mb-1"><i class="fa-solid fa-futbol me-2 text-success"></i>Jugadores Registrados</h4>
-                        <p class="text-muted small mb-0">Total registrados: <strong>{{ total_jugadores }}</strong> deportistas.</p>
+                        <h4 class="fw-bold text-dark mb-1"><i class="fa-solid fa-id-badge me-2 text-success"></i>Personal Deportivo y Participantes</h4>
+                        <p class="text-muted small mb-0">Total registrados: <strong>{{ total_personal }}</strong> &bull; PINs activos: <strong class="text-success">{{ total_pines_activos }}</strong></p>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="input-group input-group-sm" style="min-width: 260px;">
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <div class="input-group input-group-sm" style="min-width: 230px;">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                            <input type="text" id="searchJugadorInput" class="form-control bg-light border-start-0" placeholder="Buscar jugador, cédula o equipo...">
+                            <input type="text" id="searchJugadorInput" class="form-control bg-light border-start-0" placeholder="Buscar nombre, equipo o PIN...">
                         </div>
+                        <select id="filterPersonalRole" class="form-select form-select-sm" style="min-width: 170px;" onchange="filtrarPersonalPin()">
+                            <option value="">Todos los perfiles</option>
+                            <option value="jugador">Jugadores</option>
+                            <option value="dt">Entrenadores (DT)</option>
+                            <option value="vocal">Vocales de Campo</option>
+                            <option value="arbitro">Árbitros</option>
+                        </select>
                     </div>
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" id="tableJugadores" style="min-width: 900px;">
+                    <table class="table table-hover align-middle mb-0" id="tableJugadores" style="min-width: 820px;">
                         <thead class="table-light text-uppercase fs-8 text-secondary">
                             <tr>
-                                <th>Jugador / Usuario</th>
-                                <th>Nombres y Apellidos</th>
-                                <th>Cédula</th>
-                                <th>Equipo / Club</th>
-                                <th>Contacto</th>
-                                <th>Estado Carnet</th>
-                                <th class="text-end">Acciones</th>
+                                <th>Persona</th>
+                                <th>Perfil</th>
+                                <th>Equipo / Detalle</th>
+                                <th>Estado de Acceso (PIN)</th>
+                                <th class="text-end">Acciones PIN</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for u in usuarios_jugadores %}
-                                {% with ficha=u.fichas_jugador.first %}
-                                <tr class="jugador-row" data-text="{{ u.username|lower }} {{ u.get_full_name|lower }} {{ ficha.nro_cedula|lower|default:'' }} {{ ficha.equipo.nombre|lower|default:'' }} {{ u.email|lower|default:'' }}">
+                            {% for p in personal_deportivo %}
+                                {% with ficha=p.fichas_jugador.first ficha_dt=p.fichas_dt.first %}
+                                <tr class="jugador-row" data-role-code="{{ p.role }}" data-text="{{ p.get_full_name|lower }} {{ p.username|lower }} {{ p.pin_acceso|default:'' }} {{ ficha.equipo.nombre|lower|default:'' }} {{ ficha_dt.equipo.nombre|lower|default:'' }}">
                                     <td>
-                                        <div class="d-flex align-items-center">
-                                            {% if ficha.foto %}
-                                                <img src="{{ ficha.foto.url }}" alt="{{ u.username }}" class="rounded-circle object-fit-cover me-2.5 border shadow-sm" style="width: 38px; height: 38px;">
+                                        <div class="d-flex align-items-center gap-2">
+                                            {% if ficha and ficha.foto %}
+                                                <img src="{{ ficha.foto.url }}" alt="{{ p.get_full_name }}" class="rounded-circle object-fit-cover border shadow-sm" style="width: 36px; height: 36px;">
                                             {% else %}
-                                                <div class="bg-success-subtle text-success rounded-circle d-flex align-items-center justify-content-center fw-bold me-2.5 shadow-sm" style="width: 38px; height: 38px; font-size: 14px;">
-                                                    {{ u.username|slice:":2"|upper }}
+                                                <div class="bg-light text-primary border rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 36px; height: 36px; font-size: 13px;">
+                                                    {{ p.get_full_name|default:p.username|slice:":2"|upper }}
                                                 </div>
                                             {% endif %}
                                             <div>
-                                                <span class="fw-bold text-dark fs-6">{{ u.username }}</span>
-                                                {% if ficha.numero_camiseta %}
-                                                    <span class="badge bg-dark-subtle text-dark border ms-1 py-0.5 px-1.5 font-monospace">#{{ ficha.numero_camiseta }}</span>
+                                                <div class="fw-bold text-dark">{{ p.get_full_name|default:p.username }}</div>
+                                                {% if p.telefono %}
+                                                    <small class="text-muted font-monospace">{{ p.telefono }}</small>
                                                 {% endif %}
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="fw-semibold">{{ u.get_full_name|default:"-" }}</td>
-                                    <td class="font-monospace text-secondary">{{ ficha.nro_cedula|default:"-" }}</td>
                                     <td>
-                                        {% if ficha.equipo %}
-                                            <span class="badge bg-light text-dark border px-2.5 py-1.5 fw-semibold">
-                                                <i class="fa-solid fa-shield-halved me-1 text-primary"></i>{{ ficha.equipo.nombre }}
-                                            </span>
+                                        {% if p.role == 'jugador' %}
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1">Jugador</span>
+                                        {% elif p.role == 'dt' %}
+                                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1">Entrenador (DT)</span>
+                                        {% elif p.role == 'vocal' %}
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1">Vocal de Campo</span>
+                                        {% elif p.role == 'arbitro' %}
+                                            <span class="badge bg-secondary-subtle text-dark border rounded-pill px-3 py-1">Árbitro</span>
                                         {% else %}
-                                            <span class="text-muted small">Sin equipo</span>
+                                            <span class="badge bg-light text-dark border rounded-pill px-3 py-1">{{ p.get_role_display }}</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        <div class="small">
-                                            <div><i class="fa-regular fa-envelope me-1 text-muted"></i>{{ u.email|default:"-" }}</div>
-                                            {% if u.telefono %}
-                                                <div class="text-secondary font-monospace"><i class="fa-solid fa-phone me-1 text-muted"></i>{{ u.telefono }}</div>
-                                            {% endif %}
-                                        </div>
+                                        {% if ficha and ficha.equipo %}
+                                            <span class="badge bg-light text-dark border px-3 py-1 fw-semibold">
+                                                <i class="fa-solid fa-shield-halved me-1 text-primary"></i>{{ ficha.equipo.nombre }}{% if ficha.numero_camiseta %} #{{ ficha.numero_camiseta }}{% endif %}
+                                            </span>
+                                        {% elif ficha_dt and ficha_dt.equipo %}
+                                            <span class="badge bg-light text-dark border px-3 py-1 fw-semibold">
+                                                <i class="fa-solid fa-shield-halved me-1 text-info"></i>{{ ficha_dt.equipo.nombre }}
+                                            </span>
+                                        {% else %}
+                                            <span class="text-muted small">Personal de Campo</span>
+                                        {% endif %}
                                     </td>
                                     <td>
-                                        {% if ficha %}
-                                            {% if ficha.estado_validacion == 'aprobado' %}
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle py-1.5 px-2.5 rounded-pill">
-                                                    <i class="fa-solid fa-check me-1"></i>Aprobado
-                                                </span>
-                                            {% elif ficha.estado_validacion == 'rechazado' %}
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1.5 px-2.5 rounded-pill">
-                                                    <i class="fa-solid fa-xmark me-1"></i>Rechazado
-                                                </span>
-                                            {% else %}
-                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-1.5 px-2.5 rounded-pill">
-                                                    <i class="fa-solid fa-clock me-1"></i>Pendiente
-                                                </span>
-                                            {% endif %}
+                                        {% if p.acceso_pin_activo and p.pin_acceso %}
+                                            <div class="d-inline-flex align-items-center gap-2 bg-success-subtle border border-success-subtle rounded-pill px-3 py-1">
+                                                <span class="fw-bold font-monospace text-success fs-6" style="letter-spacing: 2px;">{{ p.pin_acceso }}</span>
+                                                <button type="button" class="btn btn-sm p-0 text-success border-0" onclick="navigator.clipboard.writeText('{{ p.pin_acceso }}'); this.innerHTML='<i class=\'fa-solid fa-check\'></i>';" title="Copiar PIN">
+                                                    <i class="fa-regular fa-copy"></i>
+                                                </button>
+                                            </div>
                                         {% else %}
-                                            <span class="badge bg-secondary-subtle text-secondary py-1.5 px-2.5 rounded-pill">Sin ficha</span>
+                                            <span class="badge bg-light text-muted border rounded-pill px-3 py-1">
+                                                <i class="fa-solid fa-lock me-1"></i>Sin acceso al sistema
+                                            </span>
                                         {% endif %}
                                     </td>
                                     <td class="text-end">
-                                        <div class="d-inline-flex gap-2">
-                                            <button type="button" class="btn btn-outline-primary btn-sm px-3 rounded-pill" data-bs-toggle="modal" data-bs-target="#editUserModal{{ u.id }}" title="Editar datos o resetear contraseña">
-                                                <i class="fa-solid fa-key me-1"></i>Editar
-                                            </button>
-                                            
-                                            {% if u != user %}
-                                                <form action="{% url 'eliminar_usuario' u.id %}" method="POST" data-confirm="¿Estás seguro de que deseas eliminar permanentemente al jugador {{ u.username }}? Esta acción borrará también su ficha deportiva." class="m-0">
+                                        <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                                            <form action="{% url 'generar_pin_personal' p.id %}" method="POST" class="m-0">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm {% if p.acceso_pin_activo %}btn-outline-primary{% else %}btn-primary{% endif %} rounded-pill px-3 fw-semibold">
+                                                    <i class="fa-solid fa-key me-1"></i>{% if p.acceso_pin_activo %}Nuevo PIN{% else %}Activar PIN{% endif %}
+                                                </button>
+                                            </form>
+                                            {% if p.acceso_pin_activo and p.pin_acceso %}
+                                                <a href="https://wa.me/{% if p.telefono %}{{ p.telefono|cut:'+'|cut:' '|cut:'-' }}{% endif %}?text={{ 'Hola! Tu PIN de acceso limitado al sistema deportivo es: '|urlencode }}{{ p.pin_acceso|urlencode }}" target="_blank" class="btn btn-sm btn-success rounded-pill px-3" title="Enviar PIN por WhatsApp">
+                                                    <i class="fa-brands fa-whatsapp"></i>
+                                                </a>
+                                                <form action="{% url 'revocar_pin_personal' p.id %}" method="POST" class="m-0">
                                                     {% csrf_token %}
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm px-2.5 rounded-pill" title="Eliminar cuenta">
-                                                        <i class="fa-solid fa-trash"></i>
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3" title="Revocar acceso por PIN">
+                                                        <i class="fa-solid fa-ban me-1"></i>Revocar
                                                     </button>
                                                 </form>
                                             {% endif %}
@@ -344,7 +355,7 @@
                                 {% endwith %}
                             {% empty %}
                                 <tr>
-                                    <td colspan="7" class="text-center py-4 text-muted">No se registran jugadores en esta organización.</td>
+                                    <td colspan="5" class="text-center py-4 text-muted">No hay personal deportivo registrado en esta organización.</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -554,19 +565,25 @@
         if (searchStaffInput) searchStaffInput.addEventListener('input', filterStaff);
         if (filterStaffRole) filterStaffRole.addEventListener('change', filterStaff);
 
-        // Filtro en vivo para Jugadores
+        // Filtro en vivo para Personal Deportivo / PINs
         const searchJugadorInput = document.getElementById('searchJugadorInput');
+        const filterPersonalRole = document.getElementById('filterPersonalRole');
         const jugadorRows = document.querySelectorAll('.jugador-row');
 
-        if (searchJugadorInput) {
-            searchJugadorInput.addEventListener('input', function() {
-                const query = this.value.toLowerCase().trim();
-                jugadorRows.forEach(row => {
-                    const text = row.getAttribute('data-text') || '';
-                    row.style.display = (!query || text.includes(query)) ? '' : 'none';
-                });
+        window.filtrarPersonalPin = function() {
+            const query = (searchJugadorInput ? searchJugadorInput.value : '').toLowerCase().trim();
+            const roleVal = (filterPersonalRole ? filterPersonalRole.value : '').toLowerCase().trim();
+            jugadorRows.forEach(row => {
+                const text = row.getAttribute('data-text') || '';
+                const roleCode = row.getAttribute('data-role-code') || '';
+                const okText = !query || text.includes(query);
+                const okRole = !roleVal || roleCode === roleVal;
+                row.style.display = (okText && okRole) ? '' : 'none';
             });
-        }
+        };
+
+        if (searchJugadorInput) searchJugadorInput.addEventListener('input', window.filtrarPersonalPin);
+        if (filterPersonalRole) filterPersonalRole.addEventListener('change', window.filtrarPersonalPin);
     });
 </script>
 {% endblock %}
