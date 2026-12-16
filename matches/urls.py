@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_grupos, views_fixture_personalizado, views_estadisticas_personalizado, views_eliminatorias_personalizado, views_panel_personalizado, views_publica_personalizado, views_tarjetas_torneo, views_dashboard_torneo
+from . import views, views_grupos, views_fixture_personalizado, views_estadisticas_personalizado, views_eliminatorias_personalizado, views_panel_personalizado, views_publica_personalizado, views_tarjetas_torneo, views_dashboard_torneo, views_wizard_torneo
 
 urlpatterns = [
     # Cartelera Pública de Partidos (Calendario)
@@ -41,8 +41,13 @@ urlpatterns = [
     path('estadios/<int:estadio_id>/editar/', views.editar_estadio, name='editar_estadio'),
     path('estadios/<int:estadio_id>/eliminar/', views.eliminar_estadio, name='eliminar_estadio'),
     
-    # Gestión de Torneos y Ligas
+    # Gestión de Torneos y Ligas + Asistente Multi-Categoría (Academias)
     path('torneos/', views.gestion_torneos, name='gestion_torneos'),
+    path('torneos/nuevo-asistente/', views_wizard_torneo.crear_torneo_wizard, name='crear_torneo_wizard'),
+    path('campeonatos/<int:campeonato_id>/', views_wizard_torneo.detalle_campeonato_view, name='detalle_campeonato'),
+    path('campeonatos/<int:campeonato_id>/inscribir-academia/', views_wizard_torneo.inscribir_academia_campeonato, name='inscribir_academia_campeonato'),
+    path('campeonatos/<int:campeonato_id>/agregar-categoria/', views_wizard_torneo.agregar_categoria_campeonato, name='agregar_categoria_campeonato'),
+    path('campeonatos/<int:campeonato_id>/eliminar/', views_wizard_torneo.eliminar_campeonato, name='eliminar_campeonato'),
     path('torneos/<int:torneo_id>/', views.detalle_torneo, name='detalle_torneo'),
     path('torneos/<int:torneo_id>/dashboard/', views_dashboard_torneo.dashboard_torneo, name='dashboard_torneo'),
     path('torneos/<int:torneo_id>/editar/', views.editar_torneo, name='editar_torneo'),

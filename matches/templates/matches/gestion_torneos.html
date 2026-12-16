@@ -50,10 +50,66 @@
                             <p class="text-muted mb-0 small">Listado de ligas de todos contra todos y torneos de fases de grupos.</p>
                         </div>
                     </div>
-                    <button type="button" class="btn btn-custom-accent fw-bold rounded-pill shadow-sm px-4 py-2 align-self-start align-self-sm-auto text-nowrap" data-bs-toggle="modal" data-bs-target="#crearCompetenciaModal">
-                        <i class="fa-solid fa-circle-plus me-2"></i>Crear Competencia
-                    </button>
+                    <div class="d-flex flex-wrap gap-2 align-self-start align-self-sm-auto">
+                        <a href="{% url 'crear_torneo_wizard' %}" class="btn btn-custom-accent fw-bold rounded-pill shadow-sm px-4 py-2 text-nowrap text-decoration-none">
+                            <i class="fa-solid fa-wand-magic-sparkles me-2"></i>Crear Competencia (Asistente)
+                        </a>
+                        <button type="button" class="btn btn-outline-secondary fw-semibold rounded-pill px-3 py-2 text-nowrap fs-8" data-bs-toggle="modal" data-bs-target="#crearCompetenciaModal" title="Creación rápida en modal">
+                            <i class="fa-solid fa-bolt me-1"></i>Rápido
+                        </button>
+                    </div>
                 </div>
+
+                {% if campeonatos %}
+                <div class="mb-4 pb-4 border-bottom">
+                    <h6 class="fw-bold text-primary text-uppercase tracking-wider fs-9 mb-3">
+                        <i class="fa-solid fa-graduation-cap me-1.5"></i>Campeonatos de Academias (Multi-Categoría)
+                    </h6>
+                    <div class="row g-3">
+                        {% for c in campeonatos %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="card h-100 border border-primary-subtle shadow-sm rounded-4 bg-white">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div class="bg-primary bg-opacity-10 text-primary rounded-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                                            <i class="fa-solid fa-graduation-cap fs-5"></i>
+                                        </div>
+                                        <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1 fs-9 fw-bold">
+                                            Multi-Categoría
+                                        </span>
+                                    </div>
+                                    <h5 class="fw-bold text-dark mb-1 text-truncate" title="{{ c.nombre }}">
+                                        <a href="{% url 'detalle_campeonato' c.id %}" class="text-dark text-decoration-none">{{ c.nombre }}</a>
+                                    </h5>
+                                    <p class="text-muted fs-8 mb-2">
+                                        <i class="fa-regular fa-calendar me-1"></i>{{ c.temporada }}
+                                        {% if c.un_jugador_una_categoria %}
+                                            &bull; <span class="text-success fw-semibold fs-9">1 jug. = 1 cat.</span>
+                                        {% endif %}
+                                    </p>
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        {% for tc in c.torneos_categoria.all %}
+                                            <span class="badge bg-light text-dark border rounded-pill fs-9">{{ tc.categoria.nombre }}</span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                <div class="card-footer bg-white border-top-0 pt-0 pb-3 px-3 d-flex gap-2">
+                                    <a href="{% url 'detalle_campeonato' c.id %}" class="btn btn-sm btn-primary rounded-pill flex-grow-1 fw-semibold shadow-sm">
+                                        <i class="fa-solid fa-layer-group me-1.5"></i>Abrir Campeonato
+                                    </a>
+                                    <form method="POST" action="{% url 'eliminar_campeonato' c.id %}" data-confirm="¿Eliminar el campeonato {{ c.nombre }} y todas sus categorías?" class="m-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="Eliminar campeonato">
+                                            <i class="fa-solid fa-trash-can fs-9"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
 
                 <div class="row g-3">
                     {% for t in torneos %}

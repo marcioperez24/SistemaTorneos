@@ -3,10 +3,47 @@ from django.db import models
 from django.conf import settings
 from teams.models import Equipo, Categoria
 
+class Campeonato(models.Model):
+    """
+    Campeonato Macro / Torneo de Academias Multi-Categoría.
+    Agrupa múltiples categorías de edad (ej. Sub-10, Sub-12, Sub-14) donde cada categoría
+    es un Torneo independiente con su propio formato, fixture, tabla y finanzas separadas,
+    bajo reglas compartidas (ej. un jugador solo puede jugar en una categoría).
+    """
+    public_uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, verbose_name="Identificador Público UUID")
+    organizacion = models.ForeignKey('users.Organizacion', on_delete=models.CASCADE, related_name='campeonatos', verbose_name="Organización")
+    nombre = models.CharField(max_length=120, verbose_name="Nombre del Campeonato")
+    temporada = models.CharField(max_length=50, default="Temporada 2026", verbose_name="Temporada")
+    descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción / Reglamento General")
+    un_jugador_una_categoria = models.BooleanField(
+        default=True,
+        verbose_name="Un jugador solo puede participar en una categoría"
+    )
+    activo = models.BooleanField(default=True, verbose_name="Campeonato Activo")
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Campeonato Multi-Categoría (Academia)"
+        verbose_name_plural = "Campeonatos Multi-Categoría (Academias)"
+        unique_together = ('organizacion', 'nombre')
+        ordering = ['-fecha_creacion']
+
+    def __str__(self):
+        return f"{self.nombre} ({self.temporada})"
+
+
 class Torneo(models.Model):
     public_uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, verbose_name="Identificador Público UUID")
     es_publico = models.BooleanField(default=True, verbose_name="Torneo Publicado / Vista Pública Activa")
     organizacion = models.ForeignKey('users.Organizacion', on_delete=models.CASCADE, verbose_name="Organización")
+    campeonato = models.ForeignKey(
+        Campeonato,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='torneos_categoria',
+        verbose_name="Campeonato Padre (Multi-Categoría)"
+    )
     TIPO_CHOICES = (
         ('liga', 'Liga (Todos contra todos por fechas)'),
         ('torneo', 'Torneo (Fase de Grupos + Eliminatorias)'),
@@ -33,6 +70,8 @@ class Torneo(models.Model):
     # Configuración de Fase de Grupos + Eliminatorias
     numero_grupos = models.IntegerField(default=2, verbose_name="Número de Grupos")
     clasificados_por_grupo = models.IntegerField(default=2, verbose_name="Clasificados por Grupo")
+    mejores_terceros = models.IntegerField(default=0, verbose_name="Mejores Terceros / Repesca que Clasifican")
+    posicion_repesca = models.IntegerField(default=3, verbose_name="Posición para Clasificados Extra (ej. 3 = Mejores Terceros)")
     fase_eliminatoria_inicial = models.CharField(max_length=20, choices=FASE_ELIMINATORIA_CHOICES, default='octavos', verbose_name="Fase Eliminatoria Inicial")
     distribucion_grupos = models.JSONField(default=dict, blank=True, null=True, verbose_name="Distribución de Equipos en Grupos")
 
@@ -355,6 +394,7 @@ class BitacoraTorneo(models.Model):
 class ClasificadoTorneo(models.Model):
     METODO_CHOICES = (
         ('posicion', 'Posición Directa'),
+        ('mejor_tercero', 'Mejor Tercero / Repesca'),
         ('tabla', 'Tabla de Posiciones'),
         ('empate_resuelto', 'Resolución de Empate'),
         ('decision_admin', 'Decisión Administrativa'),

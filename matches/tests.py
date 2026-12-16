@@ -2118,6 +2118,122 @@ class CrucesEliminatoriosPersonalizablesTests(TestCase):
         self.assertEqual(partidos[1].equipo_visitante, self.eq_a2)
 
 
+class CampeonatoAcademiasWizardTests(TestCase):
+    def setUp(self):
+        self.org = Organizacion.objects.create(nombre="Liga Academias")
+        self.user = User.objects.create_user(
+            username="admin_acad", email="admin@acad.com", password="pass", role="superadmin"
+        )
+        UsuarioOrganizacion.objects.create(usuario=self.user, organizacion=self.org, rol="admin_org")
+        self.client.force_login(self.user)
+        session = self.client.session
+        session['current_organizacion_id'] = self.org.id
+        session.save()
+
+    def test_wizard_crea_campeonato_academias_con_sutiaba_en_dos_categorias(self):
+        import json
+        from matches.models import Campeonato
+        from teams.models import Academia
+
+        resp_get = self.client.get('/partidos/torneos/nuevo-asistente/')
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Asistente para Crear Competencia")
+
+        cats_json = json.dumps([
+            {
+                'nombre': 'Sub-10',
+                'edad_maxima': 10,
+                'tipo': 'personalizado',
+                'modalidad': 'Fútbol 7',
+                'numero_grupos': 2,
+                'clasificados_por_grupo': 2,
+                'mejores_terceros': 0,
+                'max_jugadores_por_equipo': 18,
+            },
+            {
+                'nombre': 'Sub-12',
+                'edad_maxima': 12,
+                'tipo': 'personalizado',
+                'modalidad': 'Fútbol 9',
+                'numero_grupos': 3,
+                'clasificados_por_grupo': 2,
+                'mejores_terceros': 2,
+                'max_jugadores_por_equipo': 20,
+            }
+        ])
+        academias_json = json.dumps([
+            {'nombre': 'Sutiaba', 'categorias': ['Sub-10', 'Sub-12']},
+            {'nombre': 'Esteli FC', 'categorias': ['Sub-10']},
+        ])
+
+        resp_post = self.client.post('/partidos/torneos/nuevo-asistente/', {
+            'tipo_asistente': 'academia',
+            'nombre': 'Copa Academia 2026',
+            'temporada': 'Temporada 2026',
+            'un_jugador_una_categoria': '1',
+            'costo_amarilla': '2.00',
+            'costo_roja': '5.00',
+            'limite_amarillas_suspension': '3',
+            'puntos_victoria': '3',
+            'puntos_empate': '1',
+            'puntos_derrota': '0',
+            'categorias_config_json': cats_json,
+            'academias_json': academias_json,
+        })
+        self.assertEqual(resp_post.status_code, 302)
+
+        camp = Campeonato.objects.get(nombre='Copa Academia 2026')
+        self.assertTrue(camp.un_jugador_una_categoria)
+        self.assertEqual(camp.torneos_categoria.count(), 2)
+
+        t_sub10 = camp.torneos_categoria.get(categoria__nombre='Sub-10')
+        t_sub12 = camp.torneos_categoria.get(categoria__nombre='Sub-12')
+        self.assertEqual(t_sub10.mejores_terceros, 0)
+        self.assertEqual(t_sub12.mejores_terceros, 2)
+        self.assertEqual(t_sub10.grupos_personalizados.count(), 2)
+        self.assertEqual(t_sub12.grupos_personalizados.count(), 3)
+
+        # Sutiaba existe como 1 Academia con 2 equipos separados (Sub-10 y Sub-12)
+        acad_sutiaba = Academia.objects.get(organizacion=self.org, nombre='Sutiaba')
+        self.assertEqual(acad_sutiaba.equipos.count(), 2)
+        self.assertEqual(t_sub10.equipos.count(), 2)
+        self.assertEqual(t_sub12.equipos.count(), 1)
+
+        # Panel del campeonato carga bien
+        resp_panel = self.client.get(f'/partidos/campeonatos/{camp.id}/')
+        self.assertEqual(resp_panel.status_code, 200)
+        html_panel = resp_panel.content.decode('utf-8').upper()
+        self.assertIn('SUTIABA', html_panel)
+        self.assertIn('SUB-10', html_panel)
+        self.assertIn('SUB-12', html_panel)
+
+    def test_un_nino_solo_puede_jugar_una_categoria_en_campeonato(self):
+        from matches.models import Campeonato
+        from teams.models import FichaJugador
+        from teams.views import _validar_jugador_categoria_unica
+
+        camp = Campeonato.objects.create(organizacion=self.org, nombre="Copa Kids", un_jugador_una_categoria=True)
+        c10 = Categoria.objects.create(organizacion=self.org, nombre="Sub-10 Test")
+        c12 = Categoria.objects.create(organizacion=self.org, nombre="Sub-12 Test")
+        t10 = Torneo.objects.create(organizacion=self.org, campeonato=camp, nombre="Copa Kids - Sub-10", tipo='liga', categoria=c10)
+        t12 = Torneo.objects.create(organizacion=self.org, campeonato=camp, nombre="Copa Kids - Sub-12", tipo='liga', categoria=c12)
+
+        eq10 = Equipo.objects.create(organizacion=self.org, nombre="Sutiaba", categoria=c10, dirigente=self.user)
+        kid = User.objects.create_user(username="nino1", email="nino1@test.com", password="pass", role="jugador")
+        FichaJugador.objects.create(
+            user=kid, organizacion=self.org, equipo=eq10, torneo=t10, nro_cedula="99887766", estado_validacion='aprobado'
+        )
+
+        # Intentar inscribir al mismo niño (por user o por cédula) en Sub-12 debe retornar error
+        err = _validar_jugador_categoria_unica(kid, "99887766", t12)
+        self.assertIsNotNone(err)
+        self.assertIn("SUB-10 TEST", err.upper())
+
+        # En el mismo torneo (Sub-10) no dispara conflicto de "otra categoría"
+        self.assertIsNone(_validar_jugador_categoria_unica(kid, "99887766", t10))
+
+
+
 
 
 

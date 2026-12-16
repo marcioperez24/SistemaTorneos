@@ -275,6 +275,48 @@ def generar_invitacion(request, equipo_id):
     request.session['nuevo_enlace_equipo_id'] = equipo.id
     return redirect('club_portal')
 
+def _validar_jugador_categoria_unica(user_obj, nro_cedula, torneo_destino):
+    """
+    Si el torneo pertenece a un Campeonato Multi-Categoría (Academia) con la regla
+    `un_jugador_una_categoria=True`, verifica que el jugador no esté ya inscrito
+    en otra categoría del mismo campeonato (por usuario o por cédula).
+    """
+    if not torneo_destino or not getattr(torneo_destino, 'campeonato_id', None):
+        return None
+    campeonato = torneo_destino.campeonato
+    if not campeonato or not campeonato.un_jugador_una_categoria:
+        return None
+
+    from django.db.models import Q
+    filtro = Q()
+    if user_obj and getattr(user_obj, 'id', None):
+        filtro |= Q(user=user_obj)
+    cedula_clean = (nro_cedula or '').strip()
+    if cedula_clean:
+        filtro |= Q(nro_cedula=cedula_clean)
+    if not filtro:
+        return None
+
+    ficha_otra_cat = FichaJugador.objects.filter(
+        filtro,
+        torneo__campeonato=campeonato
+    ).exclude(
+        torneo=torneo_destino
+    ).exclude(
+        estado_validacion='rechazado'
+    ).select_related('torneo', 'torneo__categoria', 'equipo').first()
+
+    if ficha_otra_cat:
+        cat_nombre = ficha_otra_cat.torneo.categoria.nombre if ficha_otra_cat.torneo and ficha_otra_cat.torneo.categoria else ficha_otra_cat.torneo.nombre
+        eq_nombre = ficha_otra_cat.equipo.nombre if ficha_otra_cat.equipo else "otro equipo"
+        return (
+            f'Este jugador ya se encuentra inscrito en la categoría "{cat_nombre}" '
+            f'(equipo {eq_nombre}) del campeonato "{campeonato.nombre}". '
+            f'Por reglamento, un jugador solo puede participar en una categoría.'
+        )
+    return None
+
+
 def registro_jugador(request, token):
     invitacion = get_object_or_404(InvitacionEquipo, token=token)
     
@@ -343,6 +385,13 @@ def registro_jugador(request, token):
             
         if tipo == 'jugador':
             if invitacion.torneo:
+                err_cat = _validar_jugador_categoria_unica(request.user, getattr(request.user, 'username', ''), invitacion.torneo)
+                if err_cat:
+                    return render(request, 'teams/registro_error.html', {
+                        'titulo': 'Límite de Categoría Única',
+                        'error': err_cat,
+                        'hide_navbar': True
+                    })
                 # Validar límite de jugadores por torneo
                 num_jugadores_actuales = FichaJugador.objects.filter(
                     equipo=invitacion.equipo, 
@@ -535,6 +584,11 @@ def registro_jugador(request, token):
                     
             if tipo == 'jugador':
                 if invitacion.torneo:
+                    cedula_ingresada = form.cleaned_data.get('nro_cedula') or request.POST.get('nro_cedula', '')
+                    err_cat = _validar_jugador_categoria_unica(user_to_use, cedula_ingresada, invitacion.torneo)
+                    if err_cat:
+                        messages.error(request, err_cat)
+                        return redirect(request.path)
                     num_jugadores_actuales = FichaJugador.objects.filter(
                         equipo=invitacion.equipo, 
                         torneo=invitacion.torneo,

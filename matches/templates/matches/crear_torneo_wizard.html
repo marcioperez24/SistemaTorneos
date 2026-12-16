@@ -1,0 +1,700 @@
+{% extends 'teams/base.html' %}
+{% block title %}Asistente de Creación de Torneo | Fútbol Pro{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <!-- Header limpio -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3">
+            <a href="{% url 'gestion_torneos' %}" class="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center shadow-xs" style="width: 42px; height: 42px;" title="Volver a Torneos">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h3 class="fw-bold text-dark mb-0">
+                    <i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i>Asistente para Crear Competencia
+                </h3>
+                <p class="text-muted fs-8 mb-0">Configura paso a paso tu Liga, Torneo por Grupos o Campeonato de Academias Multi-Categoría.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stepper Visual -->
+    <div class="card border-0 shadow-sm rounded-4 bg-white p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2" id="wizardStepper">
+            <div class="d-flex align-items-center gap-2 step-pill active" data-step="1" onclick="irPaso(1)">
+                <span class="step-num">1</span>
+                <span class="fw-bold fs-8">Tipo de Competencia</span>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted fs-9 d-none d-md-inline"></i>
+            <div class="d-flex align-items-center gap-2 step-pill" data-step="2" onclick="irPaso(2)">
+                <span class="step-num">2</span>
+                <span class="fw-bold fs-8">Datos y Categorías</span>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted fs-9 d-none d-md-inline"></i>
+            <div class="d-flex align-items-center gap-2 step-pill" data-step="3" onclick="irPaso(3)">
+                <span class="step-num">3</span>
+                <span class="fw-bold fs-8" id="labelPaso3">Formato por Categoría</span>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted fs-9 d-none d-md-inline" id="arrowPaso4"></i>
+            <div class="d-flex align-items-center gap-2 step-pill" data-step="4" id="pillPaso4" onclick="irPaso(4)">
+                <span class="step-num">4</span>
+                <span class="fw-bold fs-8">Academias / Clubes</span>
+            </div>
+        </div>
+    </div>
+
+    <form method="POST" action="{% url 'crear_torneo_wizard' %}" id="formWizardTorneo">
+        {% csrf_token %}
+        <input type="hidden" name="tipo_asistente" id="inputTipoAsistente" value="academia">
+        <input type="hidden" name="categorias_config_json" id="inputCategoriasJson" value="[]">
+        <input type="hidden" name="academias_json" id="inputAcademiasJson" value="[]">
+
+        <!-- ==================== PASO 1: TIPO DE COMPETENCIA ==================== -->
+        <div class="wizard-step" id="step1">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+                <h5 class="fw-bold text-dark mb-1">1. ¿Qué tipo de torneo deseas crear?</h5>
+                <p class="text-muted fs-8 mb-4">Elige la modalidad que mejor se adapta a tu competencia.</p>
+
+                <div class="row g-3">
+                    <!-- Opción Academia Multi-Categoría -->
+                    <div class="col-md-6">
+                        <div class="tipo-card p-4 rounded-4 border h-100 selected" data-tipo="academia" onclick="seleccionarTipo('academia')">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="rounded-3 p-2.5 bg-primary bg-opacity-10 text-primary">
+                                    <i class="fa-solid fa-graduation-cap fa-xl"></i>
+                                </div>
+                                <span class="badge bg-primary rounded-pill px-2.5 py-1 fs-9">Multi-Categoría / Edades</span>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-1">Torneo de Academias (Por Edades)</h5>
+                            <p class="text-muted fs-8 mb-2">
+                                Ideal cuando una misma academia (ej. <strong>Sutiaba</strong>) juega en varias edades (<strong>Sub-10, Sub-12, Sub-14...</strong>) con plantillas, pagos y formatos totalmente separados.
+                            </p>
+                            <div class="d-flex flex-wrap gap-1 fs-9 text-success fw-semibold">
+                                <span><i class="fa-solid fa-check me-1"></i>1 niño = 1 categoría</span>
+                                <span>&bull;</span>
+                                <span><i class="fa-solid fa-check me-1"></i>Pagos separados</span>
+                                <span>&bull;</span>
+                                <span><i class="fa-solid fa-check me-1"></i>Formato libre por edad</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Opción Personalizado por Grupos -->
+                    <div class="col-md-6">
+                        <div class="tipo-card p-4 rounded-4 border h-100" data-tipo="personalizado" onclick="seleccionarTipo('personalizado')">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="rounded-3 p-2.5 bg-info bg-opacity-10 text-info">
+                                    <i class="fa-solid fa-sitemap fa-xl"></i>
+                                </div>
+                                <span class="badge bg-info-subtle text-info-emphasis rounded-pill px-2.5 py-1 fs-9">Avanzado</span>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-1">Torneo Personalizado por Grupos</h5>
+                            <p class="text-muted fs-8 mb-0">
+                                Una sola categoría con grupos configurables (sectores), mejores terceros, sorteo o cruces eliminatorios personalizables y cuadro de playoffs.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Opción Torneo Clásico -->
+                    <div class="col-md-6">
+                        <div class="tipo-card p-4 rounded-4 border h-100" data-tipo="torneo" onclick="seleccionarTipo('torneo')">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="rounded-3 p-2.5 bg-warning bg-opacity-10 text-warning">
+                                    <i class="fa-solid fa-trophy fa-xl"></i>
+                                </div>
+                                <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1 fs-9">Clásico</span>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-1">Torneo (Grupos + Eliminatorias)</h5>
+                            <p class="text-muted fs-8 mb-0">
+                                Fase de grupos estándar con generación rápida de fixture y cruces eliminatorios personalizables al cerrar los grupos.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Opción Liga -->
+                    <div class="col-md-6">
+                        <div class="tipo-card p-4 rounded-4 border h-100" data-tipo="liga" onclick="seleccionarTipo('liga')">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="rounded-3 p-2.5 bg-success bg-opacity-10 text-success">
+                                    <i class="fa-solid fa-ranking-star fa-xl"></i>
+                                </div>
+                                <span class="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fs-9">Todos contra todos</span>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-1">Liga Regular</h5>
+                            <p class="text-muted fs-8 mb-0">
+                                Todos los equipos en una sola tabla general acumulando puntos jornada a jornada.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end mt-4 pt-3 border-top">
+                    <button type="button" class="btn btn-primary rounded-pill px-4 py-2 fw-bold fs-8" onclick="irPaso(2)">
+                        Siguiente <i class="fa-solid fa-arrow-right ms-1.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PASO 2: DATOS GENERALES Y CATEGORÍAS ==================== -->
+        <div class="wizard-step d-none" id="step2">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+                <h5 class="fw-bold text-dark mb-1">2. Datos Generales y Reglas del Campeonato</h5>
+                <p class="text-muted fs-8 mb-4">Define la información principal, reglas disciplinarias y categorías.</p>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold fs-8">Nombre del Campeonato / Torneo: <span class="text-danger">*</span></label>
+                        <input type="text" name="nombre" id="inputNombreTorneo" class="form-control fs-8 py-2" placeholder="Ej. Copa Academias Verano 2026" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold fs-8">Temporada:</label>
+                        <input type="text" name="temporada" class="form-control fs-8 py-2" value="Temporada 2026" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold fs-8">Límite Amarillas (Susp.):</label>
+                        <input type="number" name="limite_amarillas_suspension" class="form-control fs-8 py-2" value="3" min="1">
+                    </div>
+
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold fs-8">Multa Amarilla ($):</label>
+                        <input type="number" step="0.01" name="costo_amarilla" class="form-control fs-8 py-2" value="2.00">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label fw-bold fs-8">Multa Roja ($):</label>
+                        <input type="number" step="0.01" name="costo_roja" class="form-control fs-8 py-2" value="5.00">
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label class="form-label fw-bold fs-8">Pts Victoria:</label>
+                        <input type="number" name="puntos_victoria" class="form-control fs-8 py-2" value="3" min="0">
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label class="form-label fw-bold fs-8">Pts Empate:</label>
+                        <input type="number" name="puntos_empate" class="form-control fs-8 py-2" value="1" min="0">
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label class="form-label fw-bold fs-8">Pts Derrota:</label>
+                        <input type="number" name="puntos_derrota" class="form-control fs-8 py-2" value="0" min="0">
+                    </div>
+                </div>
+
+                <!-- BLOQUE SOLO PARA ACADEMIA: Regla + Selector múltiple de Categorías de Edad -->
+                <div id="bloquePaso2Academia">
+                    <div class="p-3 rounded-4 bg-primary bg-opacity-10 border border-primary-subtle mb-4">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" name="un_jugador_una_categoria" value="1" id="chkUnaCategoria" checked>
+                            <label class="form-check-label fw-bold text-dark fs-8" for="chkUnaCategoria">
+                                Restringir: Un niño / jugador solo puede jugar en UNA categoría de este campeonato
+                            </label>
+                            <div class="text-muted fs-9">Si intenta inscribirse en dos edades distintas (ej. Sub-10 y Sub-12), el sistema lo bloqueará automáticamente.</div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-layer-group text-primary me-1.5"></i>Categorías de Edad del Campeonato</h6>
+                    <p class="text-muted fs-9 mb-2">Haz clic en los accesos rápidos o escribe tus propias categorías:</p>
+
+                    <!-- Presets rápidos de edades -->
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fs-9 fw-semibold" onclick="agregarCategoriaPreset('Sub-8', 8)">+ Sub-8</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fs-9 fw-semibold" onclick="agregarCategoriaPreset('Sub-10', 10)">+ Sub-10</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fs-9 fw-semibold" onclick="agregarCategoriaPreset('Sub-12', 12)">+ Sub-12</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fs-9 fw-semibold" onclick="agregarCategoriaPreset('Sub-14', 14)">+ Sub-14</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fs-9 fw-semibold" onclick="agregarCategoriaPreset('Sub-16', 16)">+ Sub-16</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 fs-9 fw-semibold" onclick="agregarCategoriaPreset('Sub-18', 18)">+ Sub-18</button>
+                    </div>
+
+                    <!-- Agregar categoría personalizada -->
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-5">
+                            <input type="text" id="inputNuevaCatNombre" class="form-control form-control-sm fs-8" placeholder="Otra categoría (ej. Sub-11, Juvenil, Femenino)...">
+                        </div>
+                        <div class="col-md-3">
+                            <input type="number" id="inputNuevaCatEdad" class="form-control form-control-sm fs-8" placeholder="Edad máx. (opcional)" min="4" max="60">
+                        </div>
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-sm btn-dark rounded-pill px-3 fw-semibold fs-9" onclick="agregarCategoriaCustom()">
+                                <i class="fa-solid fa-plus me-1"></i>Agregar Categoría
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Chips de categorías agregadas -->
+                    <div id="listaChipsCategorias" class="d-flex flex-wrap gap-2 p-3 bg-light rounded-3 border min-h-50">
+                        <span class="text-muted fs-9">Aún no has agregado categorías. Haz clic en Sub-10, Sub-12, etc.</span>
+                    </div>
+                </div>
+
+                <!-- BLOQUE SOLO PARA TORNEO INDIVIDUAL -->
+                <div id="bloquePaso2Individual" class="d-none">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold fs-8">Categoría Existente:</label>
+                            <select name="categoria_id" class="form-select fs-8 py-2">
+                                <option value="">-- Seleccionar Categoría --</option>
+                                {% for c in categorias %}
+                                    <option value="{{ c.id }}">{{ c.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold fs-8">O crear categoría nueva:</label>
+                            <input type="text" name="categoria_nueva" class="form-control fs-8 py-2" placeholder="Ej. Sub-12, Libre...">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold fs-8">Modalidad:</label>
+                            <input type="text" name="modalidad" class="form-control fs-8 py-2" value="Fútbol 11">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold fs-8" onclick="irPaso(1)">
+                        <i class="fa-solid fa-arrow-left me-1.5"></i>Atrás
+                    </button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4 py-2 fw-bold fs-8" onclick="irPaso(3)">
+                        Siguiente <i class="fa-solid fa-arrow-right ms-1.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PASO 3: FORMATO POR CATEGORÍA / CONFIGURACIÓN ==================== -->
+        <div class="wizard-step d-none" id="step3">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+                <!-- MODO ACADEMIA: Formato independiente por cada categoría -->
+                <div id="bloquePaso3Academia">
+                    <h5 class="fw-bold text-dark mb-1">3. Formato Independiente por Categoría</h5>
+                    <p class="text-muted fs-8 mb-4">
+                        Personaliza cada edad a tu gusto: por ejemplo, <strong>2 grupos (pasan 2 por grupo)</strong> o <strong>3 grupos (pasan los 2 primeros + 2 mejores terceros)</strong>.
+                    </p>
+
+                    <div id="configCategoriasContainer" class="d-flex flex-column gap-3">
+                        <!-- Renderizado dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- MODO INDIVIDUAL: Grupos, Mejores Terceros y Equipos -->
+                <div id="bloquePaso3Individual" class="d-none">
+                    <h5 class="fw-bold text-dark mb-1">3. Configuración de Formato y Equipos</h5>
+                    <p class="text-muted fs-8 mb-4">Define los cupos de clasificación, mejores terceros y equipos participantes.</p>
+
+                    <div class="row g-3 mb-4" id="bloqueGruposIndividual">
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold fs-8">N° de Grupos:</label>
+                            <input type="number" name="numero_grupos" class="form-control fs-8 py-2" value="2" min="1">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold fs-8">Clasifican por Grupo:</label>
+                            <input type="number" name="clasificados_por_grupo" class="form-control fs-8 py-2" value="2" min="1">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold fs-8">Mejores Terceros Extra:</label>
+                            <input type="number" name="mejores_terceros" class="form-control fs-8 py-2" value="0" min="0">
+                            <div class="form-text fs-9">Ej. 3 grupos → Top 2 + 2 mejores 3ros = 8 equipos.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold fs-8">Máx. Jugadores / Equipo:</label>
+                            <input type="number" name="max_jugadores_por_equipo" class="form-control fs-8 py-2" value="25" min="5">
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-dark mb-2">Equipos Participantes (Opcional, puedes agregarlos después):</h6>
+                    <div class="row g-2" style="max-height: 260px; overflow-y: auto;">
+                        {% for eq in equipos %}
+                        <div class="col-6 col-md-4 col-lg-3">
+                            <label class="d-flex align-items-center gap-2 p-2 rounded-3 border bg-light fs-9 cursor-pointer">
+                                <input type="checkbox" name="equipos" value="{{ eq.id }}" class="form-check-input m-0">
+                                <span class="text-truncate fw-semibold text-dark">{{ eq.nombre }}</span>
+                            </label>
+                        </div>
+                        {% empty %}
+                        <div class="col-12 text-muted fs-8">No hay equipos registrados aún. Podrás crearlos luego.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold fs-8" onclick="irPaso(2)">
+                        <i class="fa-solid fa-arrow-left me-1.5"></i>Atrás
+                    </button>
+                    <button type="button" id="btnPaso3Siguiente" class="btn btn-primary rounded-pill px-4 py-2 fw-bold fs-8" onclick="irPaso(4)">
+                        Siguiente: Academias <i class="fa-solid fa-arrow-right ms-1.5"></i>
+                    </button>
+                    <button type="submit" id="btnPaso3Finalizar" class="btn btn-success rounded-pill px-4 py-2 fw-bold fs-8 d-none">
+                        <i class="fa-solid fa-check-double me-1.5"></i>Crear Torneo
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PASO 4: ACADEMIAS PARTICIPANTES (SOLO MULTI-CATEGORÍA) ==================== -->
+        <div class="wizard-step d-none" id="step4">
+            <div class="card border-0 shadow-sm rounded-4 bg-white p-4">
+                <h5 class="fw-bold text-dark mb-1">4. Inscribir Academias en Múltiples Categorías (Opcional)</h5>
+                <p class="text-muted fs-8 mb-3">
+                    Agrega cada academia una sola vez (ej. <strong>Sutiaba</strong>) y marca en qué edades participa. El sistema creará sus equipos y pagos <strong>totalmente separados</strong> por categoría.
+                </p>
+
+                <!-- Agregar nueva academia -->
+                <div class="row g-2 align-items-center mb-3 p-3 bg-light rounded-3 border">
+                    <div class="col-md-6">
+                        <input type="text" id="inputNombreAcademia" class="form-control fs-8" placeholder="Nombre de la Academia / Club (ej. Sutiaba, Real Estelí...)" list="datalistAcademias">
+                        <datalist id="datalistAcademias">
+                            {% for ac in academias %}
+                                <option value="{{ ac.nombre }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="col-md-6 d-flex gap-2">
+                        <button type="button" class="btn btn-primary rounded-pill px-3 py-2 fw-semibold fs-8" onclick="agregarAcademiaALista()">
+                            <i class="fa-solid fa-plus me-1"></i>Agregar Academia
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Academias con checkboxes por categoría -->
+                <div id="listaAcademiasContainer" class="d-flex flex-column gap-2 mb-4">
+                    <div class="text-center py-4 text-muted fs-8 bg-light rounded-3 border">
+                        <i class="fa-solid fa-shield-halved fa-2x mb-2 opacity-50 d-block"></i>
+                        Puedes agregar academias aquí o hacerlo después desde el Panel del Campeonato.
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold fs-8" onclick="irPaso(3)">
+                        <i class="fa-solid fa-arrow-left me-1.5"></i>Atrás
+                    </button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 py-2 fw-bold fs-8 shadow-sm">
+                        <i class="fa-solid fa-rocket me-1.5"></i>Crear Campeonato de Academias
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+let tipoActual = 'academia';
+let pasoActual = 1;
+let categoriasSeleccionadas = [
+    { nombre: 'Sub-10', edad_maxima: 10, tipo: 'personalizado', modalidad: 'Fútbol 7', numero_grupos: 2, clasificados_por_grupo: 2, mejores_terceros: 0, max_jugadores_por_equipo: 18 },
+    { nombre: 'Sub-12', edad_maxima: 12, tipo: 'personalizado', modalidad: 'Fútbol 9', numero_grupos: 3, clasificados_por_grupo: 2, mejores_terceros: 2, max_jugadores_por_equipo: 20 }
+];
+let academiasLista = [];
+
+function seleccionarTipo(tipo) {
+    tipoActual = tipo;
+    document.getElementById('inputTipoAsistente').value = tipo;
+    document.querySelectorAll('.tipo-card').forEach(el => {
+        el.classList.toggle('selected', el.dataset.tipo === tipo);
+    });
+
+    const esAcademia = (tipo === 'academia');
+    document.getElementById('bloquePaso2Academia').classList.toggle('d-none', !esAcademia);
+    document.getElementById('bloquePaso2Individual').classList.toggle('d-none', esAcademia);
+    document.getElementById('bloquePaso3Academia').classList.toggle('d-none', !esAcademia);
+    document.getElementById('bloquePaso3Individual').classList.toggle('d-none', esAcademia);
+    document.getElementById('pillPaso4').classList.toggle('d-none', !esAcademia);
+    document.getElementById('arrowPaso4').classList.toggle('d-none', !esAcademia);
+    document.getElementById('btnPaso3Siguiente').classList.toggle('d-none', !esAcademia);
+    document.getElementById('btnPaso3Finalizar').classList.toggle('d-none', esAcademia);
+    document.getElementById('labelPaso3').textContent = esAcademia ? 'Formato por Categoría' : 'Formato y Equipos';
+    document.getElementById('bloqueGruposIndividual').classList.toggle('d-none', tipo === 'liga');
+}
+
+function irPaso(num) {
+    if (num > 1 && pasoActual === 2) {
+        const nombre = document.getElementById('inputNombreTorneo').value.trim();
+        if (!nombre) {
+            alert('Por favor ingresa el nombre del campeonato o torneo.');
+            document.getElementById('inputNombreTorneo').focus();
+            return;
+        }
+        if (tipoActual === 'academia' && categoriasSeleccionadas.length === 0) {
+            alert('Debes agregar al menos una categoría de edad (ej. Sub-10, Sub-12).');
+            return;
+        }
+    }
+    if (num === 4 && tipoActual !== 'academia') return;
+
+    pasoActual = num;
+    document.querySelectorAll('.wizard-step').forEach((el, i) => {
+        el.classList.toggle('d-none', (i + 1) !== num);
+    });
+    document.querySelectorAll('.step-pill').forEach(el => {
+        const s = parseInt(el.dataset.step, 10);
+        el.classList.toggle('active', s === num);
+        el.classList.toggle('completed', s < num);
+    });
+
+    if (num === 3 && tipoActual === 'academia') renderConfigCategorias();
+    if (num === 4 && tipoActual === 'academia') renderAcademias();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function agregarCategoriaPreset(nombre, edadMax) {
+    if (categoriasSeleccionadas.some(c => c.nombre.toLowerCase() === nombre.toLowerCase())) return;
+    const mod = edadMax <= 10 ? 'Fútbol 7' : (edadMax <= 12 ? 'Fútbol 9' : 'Fútbol 11');
+    categoriasSeleccionadas.push({
+        nombre: nombre,
+        edad_maxima: edadMax || null,
+        tipo: 'personalizado',
+        modalidad: mod,
+        numero_grupos: 2,
+        clasificados_por_grupo: 2,
+        mejores_terceros: 0,
+        max_jugadores_por_equipo: 20
+    });
+    renderChipsCategorias();
+}
+
+function agregarCategoriaCustom() {
+    const inpN = document.getElementById('inputNuevaCatNombre');
+    const inpE = document.getElementById('inputNuevaCatEdad');
+    const nombre = inpN.value.trim();
+    const edad = parseInt(inpE.value, 10) || null;
+    if (!nombre) return;
+    if (categoriasSeleccionadas.some(c => c.nombre.toLowerCase() === nombre.toLowerCase())) {
+        alert('Esa categoría ya fue agregada.');
+        return;
+    }
+    categoriasSeleccionadas.push({
+        nombre: nombre,
+        edad_maxima: edad,
+        tipo: 'personalizado',
+        modalidad: 'Fútbol 7',
+        numero_grupos: 2,
+        clasificados_por_grupo: 2,
+        mejores_terceros: 0,
+        max_jugadores_por_equipo: 20
+    });
+    inpN.value = '';
+    inpE.value = '';
+    renderChipsCategorias();
+}
+
+function eliminarCategoria(idx) {
+    const catName = categoriasSeleccionadas[idx].nombre;
+    categoriasSeleccionadas.splice(idx, 1);
+    academiasLista.forEach(a => {
+        a.categorias = a.categorias.filter(c => c !== catName);
+    });
+    renderChipsCategorias();
+    renderConfigCategorias();
+}
+
+function renderChipsCategorias() {
+    const cont = document.getElementById('listaChipsCategorias');
+    if (categoriasSeleccionadas.length === 0) {
+        cont.innerHTML = `<span class="text-muted fs-9">Aún no has agregado categorías. Haz clic en Sub-10, Sub-12, etc.</span>`;
+        return;
+    }
+    cont.innerHTML = categoriasSeleccionadas.map((c, idx) => `
+        <span class="badge bg-primary text-white rounded-pill px-3 py-2 fs-8 d-inline-flex align-items-center gap-2">
+            <span>${c.nombre}${c.edad_maxima ? ' (≤ ' + c.edad_maxima + ' años)' : ''}</span>
+            <button type="button" class="btn-close btn-close-white" style="font-size: 0.6rem;" onclick="eliminarCategoria(${idx})"></button>
+        </span>
+    `).join('');
+}
+
+function actualizarCatCampo(idx, campo, valor) {
+    if (['numero_grupos', 'clasificados_por_grupo', 'mejores_terceros', 'max_jugadores_por_equipo'].includes(campo)) {
+        categoriasSeleccionadas[idx][campo] = parseInt(valor, 10) || 0;
+    } else {
+        categoriasSeleccionadas[idx][campo] = valor;
+    }
+    if (campo === 'tipo' || campo === 'numero_grupos' || campo === 'clasificados_por_grupo' || campo === 'mejores_terceros') {
+        renderConfigCategorias();
+    }
+}
+
+function renderConfigCategorias() {
+    const cont = document.getElementById('configCategoriasContainer');
+    cont.innerHTML = categoriasSeleccionadas.map((c, idx) => {
+        const esLiga = c.tipo === 'liga';
+        const totalClas = esLiga ? 0 : (c.numero_grupos * c.clasificados_por_grupo + c.mejores_terceros);
+        const resumen = esLiga
+            ? 'Todos contra todos (tabla general)'
+            : `${c.numero_grupos} grupo(s) · Pasan ${c.clasificados_por_grupo} por grupo${c.mejores_terceros > 0 ? ' + ' + c.mejores_terceros + ' mejores terceros' : ''} = ${totalClas} clasificados a playoffs`;
+
+        return `
+        <div class="p-3 rounded-4 border bg-light bg-opacity-50">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary rounded-pill px-3 py-1.5 fs-8">${c.nombre}</span>
+                    <span class="text-muted fs-9 fw-semibold">${resumen}</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-0.5 fs-9" onclick="eliminarCategoria(${idx})">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-3">
+                    <label class="form-label fs-9 fw-bold text-muted mb-1">Formato</label>
+                    <select class="form-select form-select-sm fs-8" onchange="actualizarCatCampo(${idx}, 'tipo', this.value)">
+                        <option value="personalizado" ${c.tipo === 'personalizado' ? 'selected' : ''}>Personalizado por Grupos</option>
+                        <option value="torneo" ${c.tipo === 'torneo' ? 'selected' : ''}>Grupos + Eliminatorias</option>
+                        <option value="liga" ${c.tipo === 'liga' ? 'selected' : ''}>Liga (Todos contra todos)</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fs-9 fw-bold text-muted mb-1">Modalidad</label>
+                    <input type="text" class="form-control form-control-sm fs-8" value="${c.modalidad}" onchange="actualizarCatCampo(${idx}, 'modalidad', this.value)">
+                </div>
+                <div class="col-4 col-md-2 ${esLiga ? 'opacity-50' : ''}">
+                    <label class="form-label fs-9 fw-bold text-muted mb-1">Grupos</label>
+                    <input type="number" class="form-control form-control-sm fs-8" min="1" value="${c.numero_grupos}" ${esLiga ? 'disabled' : ''} onchange="actualizarCatCampo(${idx}, 'numero_grupos', this.value)">
+                </div>
+                <div class="col-4 col-md-2 ${esLiga ? 'opacity-50' : ''}">
+                    <label class="form-label fs-9 fw-bold text-muted mb-1">Pasan / Grupo</label>
+                    <input type="number" class="form-control form-control-sm fs-8" min="1" value="${c.clasificados_por_grupo}" ${esLiga ? 'disabled' : ''} onchange="actualizarCatCampo(${idx}, 'clasificados_por_grupo', this.value)">
+                </div>
+                <div class="col-4 col-md-2 ${esLiga ? 'opacity-50' : ''}">
+                    <label class="form-label fs-9 fw-bold text-muted mb-1">Mejores 3ros</label>
+                    <input type="number" class="form-control form-control-sm fs-8" min="0" value="${c.mejores_terceros}" ${esLiga ? 'disabled' : ''} onchange="actualizarCatCampo(${idx}, 'mejores_terceros', this.value)">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label fs-9 fw-bold text-muted mb-1">Plantilla</label>
+                    <input type="number" class="form-control form-control-sm fs-8" min="5" value="${c.max_jugadores_por_equipo}" onchange="actualizarCatCampo(${idx}, 'max_jugadores_por_equipo', this.value)">
+                </div>
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+function agregarAcademiaALista() {
+    const inp = document.getElementById('inputNombreAcademia');
+    const nombre = inp.value.trim();
+    if (!nombre) return;
+    if (academiasLista.some(a => a.nombre.toLowerCase() === nombre.toLowerCase())) {
+        alert('Esa academia ya está en la lista.');
+        return;
+    }
+    academiasLista.push({
+        nombre: nombre,
+        categorias: categoriasSeleccionadas.map(c => c.nombre) // Por defecto marcada en todas, el usuario desmarca las que no
+    });
+    inp.value = '';
+    renderAcademias();
+}
+
+function toggleAcademiaCat(aIdx, catName, checked) {
+    const ac = academiasLista[aIdx];
+    if (checked) {
+        if (!ac.categorias.includes(catName)) ac.categorias.push(catName);
+    } else {
+        ac.categorias = ac.categorias.filter(c => c !== catName);
+    }
+}
+
+function eliminarAcademia(aIdx) {
+    academiasLista.splice(aIdx, 1);
+    renderAcademias();
+}
+
+function renderAcademias() {
+    const cont = document.getElementById('listaAcademiasContainer');
+    if (academiasLista.length === 0) {
+        cont.innerHTML = `
+            <div class="text-center py-4 text-muted fs-8 bg-light rounded-3 border">
+                <i class="fa-solid fa-shield-halved fa-2x mb-2 opacity-50 d-block"></i>
+                Agrega academias (ej. <strong>Sutiaba</strong>) y marca en qué categorías juegan, o hazlo luego desde el Panel del Campeonato.
+            </div>
+        `;
+        return;
+    }
+    cont.innerHTML = academiasLista.map((ac, aIdx) => `
+        <div class="p-3 rounded-3 border bg-white d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 shadow-xs">
+            <div class="fw-bold text-dark fs-8">
+                <i class="fa-solid fa-shield-halved text-primary me-1.5"></i>${ac.nombre}
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                ${categoriasSeleccionadas.map(c => {
+                    const chk = ac.categorias.includes(c.nombre) ? 'checked' : '';
+                    return `
+                        <label class="form-check form-check-inline mb-0 fs-8 cursor-pointer">
+                            <input class="form-check-input" type="checkbox" ${chk} onchange="toggleAcademiaCat(${aIdx}, '${c.nombre.replace(/'/g, "\\'")}', this.checked)">
+                            <span class="form-check-label fw-semibold">${c.nombre}</span>
+                        </label>
+                    `;
+                }).join('')}
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-circle p-0" style="width: 26px; height: 26px;" onclick="eliminarAcademia(${aIdx})">
+                    <i class="fa-solid fa-xmark fs-9"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+document.getElementById('formWizardTorneo').addEventListener('submit', function(e) {
+    if (tipoActual === 'academia') {
+        if (categoriasSeleccionadas.length === 0) {
+            e.preventDefault();
+            alert('Debes configurar al menos una categoría.');
+            return;
+        }
+        document.getElementById('inputCategoriasJson').value = JSON.stringify(categoriasSeleccionadas);
+        document.getElementById('inputAcademiasJson').value = JSON.stringify(academiasLista);
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    seleccionarTipo('academia');
+    renderChipsCategorias();
+});
+</script>
+
+<style>
+.tipo-card {
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: #ffffff;
+}
+.tipo-card:hover {
+    border-color: #0d6efd !important;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(13, 110, 253, 0.08);
+}
+.tipo-card.selected {
+    border: 2px solid #0d6efd !important;
+    background: #f0f6ff;
+}
+.step-pill {
+    cursor: pointer;
+    padding: 6px 14px;
+    border-radius: 50px;
+    color: #64748b;
+    transition: all 0.2s ease;
+}
+.step-pill .step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.step-pill.active {
+    background: #eff6ff;
+    color: #0d6efd;
+}
+.step-pill.active .step-num {
+    background: #0d6efd;
+    color: #ffffff;
+}
+.step-pill.completed .step-num {
+    background: #198754;
+    color: #ffffff;
+}
+.fs-8 { font-size: 0.85rem; }
+.fs-9 { font-size: 0.75rem; }
+.cursor-pointer { cursor: pointer; }
+.shadow-xs { box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+</style>
+{% endblock %}

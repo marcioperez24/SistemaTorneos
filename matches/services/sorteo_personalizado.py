@@ -129,6 +129,12 @@ def confirmar_clasificados_definitivos(torneo, organizacion, usuario, confirmaci
     clasificados_creados = []
 
     with transaction.atomic():
+        equipos_ya_clasificados = set()
+        max_bombo = 1
+        candidatos_repesca = []
+        pos_repesca = getattr(torneo, 'posicion_repesca', 3) or 3
+        cupos_mejores_extra = getattr(torneo, 'mejores_terceros', 0) or 0
+
         for item_g in estado_info['grupos_info']:
             grupo = item_g['grupo']
             cupos = item_g['cupos']
@@ -138,6 +144,8 @@ def confirmar_clasificados_definitivos(torneo, organizacion, usuario, confirmaci
             for pos_idx, item_eq in enumerate(clasificados_grupo, start=1):
                 equipo_obj = item_eq['equipo']
                 bombo_num = item_eq['posicion'] # El puesto en el grupo determina el Bombo (1ro -> Bombo 1, 2do -> Bombo 2, etc.)
+                if bombo_num > max_bombo:
+                    max_bombo = bombo_num
 
                 clas = ClasificadoTorneo.objects.create(
                     organizacion=organizacion,
@@ -161,8 +169,53 @@ def confirmar_clasificados_definitivos(torneo, organizacion, usuario, confirmaci
                     }
                 )
                 clasificados_creados.append(clas)
+                equipos_ya_clasificados.add(equipo_obj.id)
 
-        detalles_log = f"Confirmados {len(clasificados_creados)} clasificados de {len(estado_info['grupos_info'])} grupos."
+            # Recolectar candidatos para Mejores Terceros / Repesca si está configurado
+            if cupos_mejores_extra > 0:
+                idx_candidato = max(cupos, pos_repesca - 1)
+                if idx_candidato < len(tabla):
+                    cand_eq = tabla[idx_candidato]
+                    if cand_eq['equipo'].id not in equipos_ya_clasificados:
+                        candidatos_repesca.append((grupo, cand_eq))
+
+        # Seleccionar los mejores terceros / repesca ordenados por PTS, DG, GF, PG
+        mejores_creados = 0
+        if cupos_mejores_extra > 0 and candidatos_repesca:
+            candidatos_repesca.sort(
+                key=lambda x: (-x[1]['PTS'], -x[1]['DG'], -x[1]['GF'], -x[1]['PG'])
+            )
+            for grupo_cand, item_eq in candidatos_repesca[:cupos_mejores_extra]:
+                equipo_obj = item_eq['equipo']
+                clas = ClasificadoTorneo.objects.create(
+                    organizacion=organizacion,
+                    torneo=torneo,
+                    grupo=grupo_cand,
+                    equipo=equipo_obj,
+                    posicion_grupo=item_eq['posicion'],
+                    puntos=item_eq['PTS'],
+                    diferencia_goles=item_eq['DG'],
+                    goles_favor=item_eq['GF'],
+                    bombo=max_bombo + 1,
+                    metodo_clasificacion='mejor_tercero',
+                    confirmado_por=usuario,
+                    datos_tabla={
+                        'PJ': item_eq['PJ'],
+                        'PG': item_eq['PG'],
+                        'PE': item_eq['PE'],
+                        'PP': item_eq['PP'],
+                        'rendimiento': item_eq['rendimiento'],
+                        'forma': item_eq['forma'],
+                    }
+                )
+                clasificados_creados.append(clas)
+                equipos_ya_clasificados.add(equipo_obj.id)
+                mejores_creados += 1
+
+        detalles_log = f"Confirmados {len(clasificados_creados)} clasificados de {len(estado_info['grupos_info'])} grupos"
+        if mejores_creados > 0:
+            detalles_log += f" (incluyendo {mejores_creados} mejores clasificados extra / terceros)"
+        detalles_log += "."
         if confirmacion_excepcional:
             detalles_log += f" [CONFIRMACIÓN EXCEPCIONAL. Motivo: {motivo}]"
 

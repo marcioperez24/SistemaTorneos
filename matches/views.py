@@ -1189,11 +1189,20 @@ def gestion_torneos(request):
     else:
         form = TorneoForm(organizacion=request.organizacion)
         
-    torneos = Torneo.objects.filter(organizacion=request.organizacion).order_by('-fecha_creacion')
+    from matches.models import Campeonato
+    campeonatos = Campeonato.objects.filter(
+        organizacion=request.organizacion
+    ).prefetch_related('torneos_categoria', 'torneos_categoria__categoria').order_by('-fecha_creacion')
+
+    torneos = Torneo.objects.filter(
+        organizacion=request.organizacion,
+        campeonato__isnull=True
+    ).order_by('-fecha_creacion')
     
     context = {
         'form': form,
         'torneos': torneos,
+        'campeonatos': campeonatos,
     }
     return render(request, 'matches/gestion_torneos.html', context)
 
@@ -1664,22 +1673,54 @@ def generar_cruces_eliminatorios(request, torneo_id):
             'equipos': equipos_grupo_json,
         })
 
-    # Cruces clásicos sugeridos por defecto (1° vs 2° entre pares de grupos)
+    # Si hay mejores terceros / repesca configurados, marcarlos como clasificados y sumarlos
+    cupos_mejores = getattr(torneo, 'mejores_terceros', 0) or 0
+    mejores_terceros_lista = []
+    if cupos_mejores > 0:
+        candidatos = []
+        for g_data in grupos_tablas_data:
+            if len(g_data['equipos']) > num_clasifican:
+                cand = g_data['equipos'][num_clasifican]
+                candidatos.append((g_data['nombre'], cand))
+        candidatos.sort(key=lambda x: (-x[1]['pts'], -x[1]['dg']))
+        eq_map_tmp = {e.id: e for g_set in grupos_dict.values() for e in g_set if e}
+        for g_cand_name, cand in candidatos[:cupos_mejores]:
+            cand['clasificado'] = True
+            eq_obj = eq_map_tmp.get(cand['equipo_id'])
+            if eq_obj:
+                mejores_terceros_lista.append((g_cand_name, eq_obj))
+
+    # Cruces clásicos sugeridos por defecto
     g_names = sorted(list(clasificados_por_grupo.keys()))
     default_matchups = []
-    for i in range(0, len(g_names), 2):
-        g1 = g_names[i]
-        g2 = g_names[i + 1] if i + 1 < len(g_names) else g_names[0]
-        eqs1 = clasificados_por_grupo[g1]
-        eqs2 = clasificados_por_grupo[g2]
+    if mejores_terceros_lista:
+        # Armar lista de todos los clasificados (primeros, segundos, mejores terceros) para emparejarlos sin repetir
+        todos_clas = []
+        for g_name in g_names:
+            for idx_p, eq_obj in enumerate(clasificados_por_grupo[g_name]):
+                todos_clas.append((idx_p, g_name, eq_obj))
+        for g_cand_name, eq_obj in mejores_terceros_lista:
+            todos_clas.append((num_clasifican, g_cand_name, eq_obj))
+        todos_clas.sort(key=lambda x: (x[0], x[1]))
+        left, right = 0, len(todos_clas) - 1
+        while left < right:
+            default_matchups.append((todos_clas[left][1], todos_clas[left][2], todos_clas[right][1], todos_clas[right][2]))
+            left += 1
+            right -= 1
+    else:
+        for i in range(0, len(g_names), 2):
+            g1 = g_names[i]
+            g2 = g_names[i + 1] if i + 1 < len(g_names) else g_names[0]
+            eqs1 = clasificados_por_grupo[g1]
+            eqs2 = clasificados_por_grupo[g2]
 
-        if len(eqs1) > 0 and len(eqs2) > 1:
-            default_matchups.append((g1, eqs1[0], g2, eqs2[1]))
-        elif len(eqs1) > 0 and len(eqs2) > 0:
-            default_matchups.append((g1, eqs1[0], g2, eqs2[0]))
+            if len(eqs1) > 0 and len(eqs2) > 1:
+                default_matchups.append((g1, eqs1[0], g2, eqs2[1]))
+            elif len(eqs1) > 0 and len(eqs2) > 0:
+                default_matchups.append((g1, eqs1[0], g2, eqs2[0]))
 
-        if len(eqs2) > 0 and len(eqs1) > 1:
-            default_matchups.append((g2, eqs2[0], g1, eqs1[1]))
+            if len(eqs2) > 0 and len(eqs1) > 1:
+                default_matchups.append((g2, eqs2[0], g1, eqs1[1]))
 
     total_clasificados = len(default_matchups) * 2
     if total_clasificados > 16:

@@ -6,6 +6,8 @@ from django.utils import timezone
 class Categoria(models.Model):
     organizacion = models.ForeignKey('users.Organizacion', on_delete=models.CASCADE, verbose_name="Organización")
     nombre = models.CharField(max_length=50, unique=True, verbose_name="Nombre de la Categoría")
+    anio_nacimiento_min = models.IntegerField(null=True, blank=True, verbose_name="Año de Nacimiento Mínimo (Opcional)")
+    edad_maxima = models.IntegerField(null=True, blank=True, verbose_name="Edad Máxima (Opcional)")
 
     class Meta:
         verbose_name = "Categoría"
@@ -15,8 +17,41 @@ class Categoria(models.Model):
         return self.nombre
 
 
+class Academia(models.Model):
+    organizacion = models.ForeignKey('users.Organizacion', on_delete=models.CASCADE, related_name='academias', verbose_name="Organización")
+    nombre = models.CharField(max_length=100, verbose_name="Nombre de la Academia / Club")
+    logo = models.ImageField(upload_to='logos_academias/', null=True, blank=True, verbose_name="Escudo / Logo")
+    dirigente = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='academias_dirigidas',
+        verbose_name="Coordinador / Dirigente Principal"
+    )
+    telefono = models.CharField(max_length=20, blank=True, null=True, verbose_name="Teléfono de Contacto")
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Academia / Club"
+        verbose_name_plural = "Academias / Clubes"
+        unique_together = ('organizacion', 'nombre')
+        ordering = ['nombre']
+
+    def __str__(self):
+        return self.nombre
+
+
 class Equipo(models.Model):
     organizacion = models.ForeignKey('users.Organizacion', on_delete=models.CASCADE, verbose_name="Organización")
+    academia = models.ForeignKey(
+        Academia,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='equipos',
+        verbose_name="Academia / Club Padre"
+    )
     nombre = models.CharField(max_length=100, verbose_name="Nombre del Equipo")
     logo = models.ImageField(upload_to='logos_equipos/', null=True, blank=True, verbose_name="Escudo/Logo")
     categoria = models.ForeignKey(Categoria, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Categoría Principal (Opcional)")
