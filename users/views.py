@@ -137,14 +137,19 @@ def crear_usuario(request):
             messages.error(request, f"El nombre de usuario '{username}' ya existe.")
             return redirect('gestion_usuarios')
             
+        if not role:
+            messages.error(request, "Debes seleccionar un rol para el usuario.")
+            return redirect('gestion_usuarios')
+
         user = User.objects.create_user(
             username=username,
             first_name=first_name,
             last_name=last_name,
-            email=email,
+            email=email or '',
             password=password,
             role=role,
-            telefono=telefono
+            telefono=telefono,
+            es_usuario_sistema=True
         )
         
         from .models import UsuarioOrganizacion
@@ -164,18 +169,30 @@ def editar_usuario(request, user_id):
         
     user = get_object_or_404(User, id=user_id)
     if request.method == 'POST':
+        new_role = request.POST.get('role')
         user.first_name = request.POST.get('first_name')
         user.last_name = request.POST.get('last_name')
-        user.email = request.POST.get('email')
+        user.email = request.POST.get('email') or ''
         user.telefono = request.POST.get('telefono')
-        user.role = request.POST.get('role')
+        if new_role:
+            user.role = new_role
         
         password = request.POST.get('password')
         if password and password.strip() != "":
             user.set_password(password)
             
         user.save()
-        messages.success(request, f"Usuario '{user.username}' actualizado.")
+
+        # Sincronizar también el rol dentro de la organización actual
+        if new_role and getattr(request, 'organizacion', None):
+            from .models import UsuarioOrganizacion
+            UsuarioOrganizacion.objects.update_or_create(
+                usuario=user,
+                organizacion=request.organizacion,
+                defaults={'rol': new_role, 'activo': True}
+            )
+
+        messages.success(request, f"Usuario '{user.username}' actualizado con rol '{user.get_role_display()}'.")
     return redirect('gestion_usuarios')
 
 @login_required
