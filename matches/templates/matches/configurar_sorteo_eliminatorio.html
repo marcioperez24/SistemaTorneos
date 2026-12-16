@@ -125,13 +125,13 @@
 
                 <ul class="nav nav-pills bg-light p-1 rounded-pill" id="modoTabs" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link rounded-pill px-3 py-1.5 fs-8 fw-bold {% if modo_inicial != 'automatico' %}active{% endif %}" id="tab-manual" type="button" onclick="cambiarModo('manual')">
-                            <i class="fa-solid fa-hand-pointer me-1.5"></i>Personalizar Cruces
+                        <button class="nav-link rounded-pill px-3 py-2 fs-8 fw-bold {% if modo_inicial != 'automatico' %}active{% endif %}" id="tab-manual" type="button" onclick="cambiarModo('manual')">
+                            <i class="fa-solid fa-hand-pointer me-2"></i>Personalizar Cruces
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link rounded-pill px-3 py-1.5 fs-8 fw-bold {% if modo_inicial == 'automatico' %}active{% endif %}" id="tab-auto" type="button" onclick="cambiarModo('automatico')">
-                            <i class="fa-solid fa-shuffle me-1.5"></i>Sorteo Automático
+                        <button class="nav-link rounded-pill px-3 py-2 fs-8 fw-bold {% if modo_inicial == 'automatico' %}active{% endif %}" id="tab-auto" type="button" onclick="cambiarModo('automatico')">
+                            <i class="fa-solid fa-shuffle me-2"></i>Sorteo Automático
                         </button>
                     </li>
                 </ul>
@@ -206,7 +206,7 @@
                     Volver a Clasificados
                 </a>
                 <button type="submit" id="btnSubmitEliminatorias" class="btn btn-primary rounded-pill px-4 py-2 fw-bold fs-8 shadow-sm">
-                    <i class="fa-solid fa-eye me-1.5"></i><span id="txtSubmitBtn">Generar Vista Previa de Cruces</span>
+                    <i class="fa-solid fa-eye me-2"></i><span id="txtSubmitBtn">Generar Vista Previa de Cruces</span>
                 </button>
             </div>
         </div>
@@ -440,8 +440,8 @@ function renderizarResumenGrupos(conteoUsados) {
         html += `
             <div class="col-12 col-md-6 col-xl-3">
                 <div class="card border-0 shadow-sm rounded-4 h-100 border">
-                    <div class="card-header bg-white border-bottom py-2.5 px-3 fw-bold d-flex justify-content-between align-items-center">
-                        <span class="text-dark fs-8"><i class="fa-solid fa-users text-primary me-1.5"></i>${g.nombre}</span>
+                    <div class="card-header bg-white border-bottom py-2 px-3 fw-bold d-flex justify-content-between align-items-center">
+                        <span class="text-dark fs-8"><i class="fa-solid fa-users text-primary me-2"></i>${g.nombre}</span>
                         <span class="badge bg-primary-subtle text-primary rounded-pill fs-9">${g.clasificados.length} clas.</span>
                     </div>
                     <div class="card-body p-0">
@@ -499,7 +499,7 @@ function renderizarTodo() {
             <div class="card-body p-3">
                 <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-light-subtle">
                     <span class="fw-bold text-dark fs-8">
-                        <span class="badge bg-primary rounded-pill me-1.5">Llave #${idx + 1}</span>
+                        <span class="badge bg-primary rounded-pill me-2">Llave #${idx + 1}</span>
                         ${locObj ? `${locObj.posicion}° ${locObj.grupo_nombre}` : 'Local por definir'}
                         <span class="text-muted mx-1">vs</span>
                         ${ll.es_bye ? '<span class="badge bg-warning text-dark">PASE DIRECTO (BYE)</span>' : (visObj ? `${visObj.posicion}° ${visObj.grupo_nombre}` : 'Visitante por definir')}
@@ -520,8 +520,8 @@ function renderizarTodo() {
                 <div class="row g-2 align-items-center">
                     <!-- LOCAL -->
                     <div class="col-12 col-lg-5">
-                        <div class="p-2.5 bg-white rounded-3 border ${locDup ? 'border-danger' : 'border-light-subtle'}">
-                            <div class="fs-9 fw-bold text-uppercase text-primary mb-1.5">
+                        <div class="p-3 bg-white rounded-3 border ${locDup ? 'border-danger' : 'border-light-subtle'}">
+                            <div class="fs-9 fw-bold text-uppercase text-primary mb-2">
                                 <i class="fa-solid fa-house me-1"></i>Equipo Local
                             </div>
                             <div class="row g-2">
@@ -542,9 +542,9 @@ function renderizarTodo() {
                     <!-- VS + SWAP -->
                     <div class="col-12 col-lg-2 text-center">
                         <div class="d-flex flex-lg-column align-items-center justify-content-center gap-1">
-                            <span class="badge bg-dark text-white rounded-pill px-2.5 py-1 fs-9 fw-bold">VS</span>
+                            <span class="badge bg-dark text-white rounded-pill px-3 py-1 fs-9 fw-bold">VS</span>
                             ${!ll.es_bye ? `
-                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0.5 fs-9" onclick="intercambiarLocalia(${idx})" title="Invertir Local / Visitante">
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fs-9" onclick="intercambiarLocalia(${idx})" title="Invertir Local / Visitante">
                                     <i class="fa-solid fa-right-left"></i>
                                 </button>
                             ` : ''}
@@ -559,8 +559,8 @@ function renderizarTodo() {
                                 <strong class="text-dark fs-8">Avanza directo a la siguiente ronda (BYE)</strong>
                             </div>
                         ` : `
-                            <div class="p-2.5 bg-white rounded-3 border ${visDup || mismoEquipo ? 'border-danger' : 'border-light-subtle'}">
-                                <div class="fs-9 fw-bold text-uppercase text-secondary mb-1.5">
+                            <div class="p-3 bg-white rounded-3 border ${visDup || mismoEquipo ? 'border-danger' : 'border-light-subtle'}">
+                                <div class="fs-9 fw-bold text-uppercase text-secondary mb-2">
                                     <i class="fa-solid fa-plane-departure me-1"></i>Equipo Visitante
                                 </div>
                                 <div class="row g-2">

@@ -16,14 +16,14 @@
                         <i class="fa-solid fa-arrow-left me-1"></i>Torneos
                     </a>
                     {% if torneo.organizacion %}
-                        <span class="badge bg-light text-secondary border rounded-pill px-2.5 py-1 fs-9">
+                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 fs-9">
                             <i class="fa-solid fa-shield-halved text-primary me-1"></i>{{ torneo.organizacion.nombre }}
                         </span>
                     {% endif %}
-                    <span class="badge {{ estado_badge }} rounded-pill px-2.5 py-1 fs-9 fw-bold">
+                    <span class="badge {{ estado_badge }} rounded-pill px-3 py-1 fs-9 fw-bold">
                         <i class="fa-solid {{ estado_icon }} me-1"></i>{{ estado_label }}
                     </span>
-                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1 fs-9 fw-semibold">
                         <i class="fa-solid fa-sitemap me-1"></i>{{ torneo.get_tipo_display }}
                     </span>
                 </div>
@@ -32,30 +32,30 @@
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                     {% if es_gestor %}
                         {% if torneo.tipo == 'personalizado' %}
-                            <a href="{% url 'panel_torneo_personalizado' torneo.id %}" class="btn btn-sm btn-primary fw-semibold rounded-pill px-3 py-1.5 shadow-xs d-flex align-items-center gap-1.5">
+                            <a href="{% url 'panel_torneo_personalizado' torneo.id %}" class="btn btn-sm btn-primary fw-semibold rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2">
                                 <i class="fa-solid fa-sliders"></i><span>Gestionar</span>
                             </a>
                         {% else %}
-                            <a href="{% url 'detalle_torneo' torneo.id %}" class="btn btn-sm btn-primary fw-semibold rounded-pill px-3 py-1.5 shadow-xs d-flex align-items-center gap-1.5">
+                            <a href="{% url 'detalle_torneo' torneo.id %}" class="btn btn-sm btn-primary fw-semibold rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2">
                                 <i class="fa-solid fa-sliders"></i><span>Gestionar</span>
                             </a>
                         {% endif %}
                     {% endif %}
 
-                    <a href="{% url 'partidos_lista' %}?torneo={{ torneo.id }}" class="btn btn-sm btn-outline-primary fw-semibold rounded-pill px-3 py-1.5 shadow-xs d-flex align-items-center gap-1.5">
+                    <a href="{% url 'partidos_lista' %}?torneo={{ torneo.id }}" class="btn btn-sm btn-outline-primary fw-semibold rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2">
                         <i class="fa-solid fa-calendar-check"></i><span>Fixture</span>
                     </a>
 
-                    <a href="{% url 'control_tarjetas_torneo' torneo.id %}" class="btn btn-sm btn-outline-warning text-dark fw-semibold rounded-pill px-3 py-1.5 shadow-xs d-flex align-items-center gap-1.5">
+                    <a href="{% url 'control_tarjetas_torneo' torneo.id %}" class="btn btn-sm btn-outline-warning text-dark fw-semibold rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2">
                         <i class="fa-solid fa-id-card-clip text-warning"></i><span>Tarjetas & Multas</span>
                     </a>
 
-                    <a href="{% url 'imprimir_fixture_torneo' torneo.id %}" target="_blank" class="btn btn-sm btn-outline-secondary fw-semibold rounded-pill px-3 py-1.5 shadow-xs d-flex align-items-center gap-1.5" title="Imprimir Fixture Oficial">
+                    <a href="{% url 'imprimir_fixture_torneo' torneo.id %}" target="_blank" class="btn btn-sm btn-outline-secondary fw-semibold rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2" title="Imprimir Fixture Oficial">
                         <i class="fa-solid fa-print"></i><span>Imprimir</span>
                     </a>
 
                     {% if base_public_url %}
-                        <button type="button" class="btn btn-sm btn-success fw-semibold rounded-pill px-3 py-1.5 shadow-xs d-flex align-items-center gap-1.5" onclick="compartirWhatsapp('{{ base_public_url }}', '{{ torneo.nombre|escapejs }}')">
+                        <button type="button" class="btn btn-sm btn-success fw-semibold rounded-pill px-3 py-2 shadow-xs d-flex align-items-center gap-2" onclick="compartirWhatsapp('{{ base_public_url }}', '{{ torneo.nombre|escapejs }}')">
                             <i class="fa-brands fa-whatsapp fs-6"></i><span>Compartir</span>
                         </button>
                     {% endif %}
@@ -76,17 +76,17 @@
                         <span><i class="fa-solid fa-users text-secondary me-1"></i>Plantilla máx.: <strong class="text-dark">{{ torneo.max_jugadores_por_equipo }} jug.</strong></span>
                     </div>
 
-                    <div class="d-flex flex-wrap align-items-center gap-1.5">
-                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1 fs-9 fw-semibold">
                             <i class="fa-solid fa-square text-warning me-1"></i>Amarilla: ${{ torneo.costo_amarilla }}
                         </span>
-                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-1 fs-9 fw-semibold">
                             <i class="fa-solid fa-square text-danger me-1"></i>Roja: ${{ torneo.costo_roja }}
                         </span>
-                        <span class="badge bg-light text-secondary border rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 fs-9 fw-semibold">
                             <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>Suspensión: {{ torneo.limite_amarillas_suspension }} amarillas
                         </span>
-                        <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-light text-dark border rounded-pill px-3 py-1 fs-9 fw-semibold">
                             <i class="fa-solid fa-calculator text-primary me-1"></i>Victoria: +{{ torneo.puntos_victoria }} pts | Empate: +{{ torneo.puntos_empate }} pts
                         </span>
                     </div>
@@ -95,11 +95,11 @@
                 <!-- Resumen de Avance en bloque ligero -->
                 <div class="col-xl-5">
                     <div class="bg-light rounded-4 p-3 border border-light-subtle shadow-xs">
-                        <div class="d-flex justify-content-between align-items-center mb-1.5 fs-9 text-uppercase tracking-wider fw-bold text-muted">
+                        <div class="d-flex justify-content-between align-items-center mb-2 fs-9 text-uppercase tracking-wider fw-bold text-muted">
                             <span>Avance Global del Fixture</span>
                             <span class="text-primary fs-8 fw-extrabold">{{ porcentaje_avance }}%</span>
                         </div>
-                        <div class="progress rounded-pill mb-2.5 bg-white border" style="height: 8px;">
+                        <div class="progress rounded-pill mb-3 bg-white border" style="height: 8px;">
                             <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary rounded-pill" role="progressbar" style="width: {{ porcentaje_avance }}%;" aria-valuenow="{{ porcentaje_avance }}" aria-valuemin="0" aria-valuemax="100"></div>
                         </div>
                         <div class="d-flex justify-content-between text-center fs-9 text-muted">
@@ -185,10 +185,10 @@
             <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                 <div class="card-body p-3 p-lg-4">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div class="rounded-3 p-2.5 bg-primary bg-opacity-10 text-primary">
+                        <div class="rounded-3 p-3 bg-primary bg-opacity-10 text-primary">
                             <i class="fa-solid fa-users-line fa-lg"></i>
                         </div>
-                        <span class="badge bg-primary-subtle text-primary rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1 fs-9 fw-semibold">
                             Participantes
                         </span>
                     </div>
@@ -215,10 +215,10 @@
             <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                 <div class="card-body p-3 p-lg-4">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div class="rounded-3 p-2.5 bg-success bg-opacity-10 text-success">
+                        <div class="rounded-3 p-3 bg-success bg-opacity-10 text-success">
                             <i class="fa-solid fa-chart-pie fa-lg"></i>
                         </div>
-                        <span class="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1 fs-9 fw-semibold">
                             Avance
                         </span>
                     </div>
@@ -245,10 +245,10 @@
             <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                 <div class="card-body p-3 p-lg-4">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div class="rounded-3 p-2.5 bg-info bg-opacity-10 text-info">
+                        <div class="rounded-3 p-3 bg-info bg-opacity-10 text-info">
                             <i class="fa-solid fa-futbol fa-lg"></i>
                         </div>
-                        <span class="badge bg-info-subtle text-info rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-info-subtle text-info rounded-pill px-3 py-1 fs-9 fw-semibold">
                             Goles
                         </span>
                     </div>
@@ -276,10 +276,10 @@
             <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                 <div class="card-body p-3 p-lg-4">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div class="rounded-3 p-2.5 bg-warning bg-opacity-10 text-warning">
+                        <div class="rounded-3 p-3 bg-warning bg-opacity-10 text-warning">
                             <i class="fa-solid fa-scale-balanced fa-lg"></i>
                         </div>
-                        <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1 fs-9 fw-semibold">
+                        <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-3 py-1 fs-9 fw-semibold">
                             Disciplina
                         </span>
                     </div>
@@ -617,7 +617,7 @@
                         <div class="tab-pane fade show active" id="pane-goleadores" role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <span class="fs-9 fw-bold text-uppercase text-muted">Botín de Oro (Goleadores)</span>
-                                <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fs-9">Oficial</span>
+                                <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1 fs-9">Oficial</span>
                             </div>
 
                             {% for j in top_goleadores %}
@@ -645,7 +645,7 @@
                                         </div>
                                     </div>
                                     <div class="text-end">
-                                        <span class="badge bg-success text-white px-2.5 py-1 rounded-pill fw-extrabold fs-7">
+                                        <span class="badge bg-success text-white px-3 py-1 rounded-pill fw-extrabold fs-7">
                                             {{ j.total }} <i class="fa-solid fa-futbol fs-9 ms-1"></i>
                                         </span>
                                     </div>
@@ -662,7 +662,7 @@
                         <div class="tab-pane fade" id="pane-asistencias" role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <span class="fs-9 fw-bold text-uppercase text-muted">Líderes de Asistencia</span>
-                                <span class="badge bg-info-subtle text-info rounded-pill px-2 py-0.5 fs-9">Pases Gol</span>
+                                <span class="badge bg-info-subtle text-info rounded-pill px-2 py-1 fs-9">Pases Gol</span>
                             </div>
 
                             {% for j in top_asistidores %}
@@ -682,7 +682,7 @@
                                         </div>
                                     </div>
                                     <div class="text-end">
-                                        <span class="badge bg-info text-white px-2.5 py-1 rounded-pill fw-extrabold fs-7">
+                                        <span class="badge bg-info text-white px-3 py-1 rounded-pill fw-extrabold fs-7">
                                             {{ j.total }} <i class="fa-solid fa-shoe-prints fs-9 ms-1"></i>
                                         </span>
                                     </div>
@@ -699,7 +699,7 @@
                         <div class="tab-pane fade" id="pane-tarjetas" role="tabpanel">
                             <div class="d-flex justify-content-between align-items-center mb-3">
                                 <span class="fs-9 fw-bold text-uppercase text-muted">Amonestados del Torneo</span>
-                                <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2 py-0.5 fs-9">Disciplina</span>
+                                <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2 py-1 fs-9">Disciplina</span>
                             </div>
 
                             {% for j in top_amarillas %}
@@ -719,11 +719,11 @@
                                         </div>
                                     </div>
                                     <div class="text-end">
-                                        <span class="badge bg-warning text-dark px-2.5 py-1 rounded-pill fw-extrabold fs-8">
-                                            {{ j.total }} <i class="fa-solid fa-square fs-9 text-warning-emphasis ms-0.5"></i>
+                                        <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-extrabold fs-8">
+                                            {{ j.total }} <i class="fa-solid fa-square fs-9 text-warning-emphasis ms-1"></i>
                                         </span>
                                         {% if j.total >= torneo.limite_amarillas_suspension %}
-                                            <span class="badge bg-danger rounded-pill px-1.5 py-0.5 fs-9 d-block mt-0.5">Suspensión</span>
+                                            <span class="badge bg-danger rounded-pill px-2 py-1 fs-9 d-block mt-1">Suspensión</span>
                                         {% endif %}
                                     </div>
                                 </div>
@@ -816,7 +816,7 @@
                                     {% endif %}
                                 </div>
                                 <div class="col-4">
-                                    <span class="badge bg-dark text-white fw-extrabold px-3 py-1.5 rounded-pill fs-7 shadow-xs">
+                                    <span class="badge bg-dark text-white fw-extrabold px-3 py-2 rounded-pill fs-7 shadow-xs">
                                         {{ p.goles_local }} - {{ p.goles_visitante }}
                                     </span>
                                 </div>
@@ -860,7 +860,7 @@
                         <i class="fa-solid fa-location-dot text-primary fa-lg mb-2 d-block"></i>
                         <h6 class="fw-bold mb-1 fs-8 text-dark text-truncate">{{ est.estadio }}</h6>
                         <small class="text-muted d-block fs-9">{{ est.total }} partidos programados</small>
-                        <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fs-9 mt-1">
+                        <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1 fs-9 mt-1">
                             {{ est.jugados }} jugados
                         </span>
                     </div>

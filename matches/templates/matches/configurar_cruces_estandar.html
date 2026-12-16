@@ -122,7 +122,7 @@
                     Cancelar
                 </a>
                 <button type="submit" class="btn btn-success rounded-pill px-4 py-2 fw-bold fs-8 shadow-sm">
-                    <i class="fa-solid fa-check-double me-1.5"></i>Confirmar y Generar Partidos Eliminatorios
+                    <i class="fa-solid fa-check-double me-2"></i>Confirmar y Generar Partidos Eliminatorios
                 </button>
             </div>
         </div>
@@ -268,8 +268,8 @@ function renderStd() {
         resHtml += `
             <div class="col-12 col-md-6 col-xl-3">
                 <div class="card border-0 shadow-sm rounded-4 h-100 border">
-                    <div class="card-header bg-white border-bottom py-2.5 px-3 fw-bold fs-8 text-dark">
-                        <i class="fa-solid fa-users text-primary me-1.5"></i>${g.nombre}
+                    <div class="card-header bg-white border-bottom py-2 px-3 fw-bold fs-8 text-dark">
+                        <i class="fa-solid fa-users text-primary me-2"></i>${g.nombre}
                     </div>
                     <div class="card-body p-0"><ul class="list-group list-group-flush">${liHtml}</ul></div>
                 </div>
@@ -294,7 +294,7 @@ function renderStd() {
             <div class="card-body p-3">
                 <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-light-subtle">
                     <span class="fw-bold text-dark fs-8">
-                        <span class="badge bg-primary rounded-pill me-1.5">Partido #${idx + 1}</span>
+                        <span class="badge bg-primary rounded-pill me-2">Partido #${idx + 1}</span>
                         ${locObj ? `${locObj.posicion}° ${locObj.grupo}` : 'Local'}
                         <span class="text-muted mx-1">vs</span>
                         ${visObj ? `${visObj.posicion}° ${visObj.grupo}` : 'Visitante'}
@@ -308,8 +308,8 @@ function renderStd() {
 
                 <div class="row g-2 align-items-center">
                     <div class="col-12 col-lg-5">
-                        <div class="p-2.5 bg-white rounded-3 border ${locDup ? 'border-danger' : 'border-light-subtle'}">
-                            <div class="fs-9 fw-bold text-uppercase text-primary mb-1.5"><i class="fa-solid fa-house me-1"></i>Local</div>
+                        <div class="p-3 bg-white rounded-3 border ${locDup ? 'border-danger' : 'border-light-subtle'}">
+                            <div class="fs-9 fw-bold text-uppercase text-primary mb-2"><i class="fa-solid fa-house me-1"></i>Local</div>
                             <div class="row g-2">
                                 <div class="col-5">
                                     <select class="form-select form-select-sm fs-9" onchange="onStdGrupo(${idx}, 'local', this.value)">
@@ -327,16 +327,16 @@ function renderStd() {
 
                     <div class="col-12 col-lg-2 text-center">
                         <div class="d-flex flex-lg-column align-items-center justify-content-center gap-1">
-                            <span class="badge bg-dark text-white rounded-pill px-2.5 py-1 fs-9 fw-bold">VS</span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0.5 fs-9" onclick="swapStd(${idx})" title="Invertir localía">
+                            <span class="badge bg-dark text-white rounded-pill px-3 py-1 fs-9 fw-bold">VS</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 fs-9" onclick="swapStd(${idx})" title="Invertir localía">
                                 <i class="fa-solid fa-right-left"></i>
                             </button>
                         </div>
                     </div>
 
                     <div class="col-12 col-lg-5">
-                        <div class="p-2.5 bg-white rounded-3 border ${visDup || mismo ? 'border-danger' : 'border-light-subtle'}">
-                            <div class="fs-9 fw-bold text-uppercase text-secondary mb-1.5"><i class="fa-solid fa-plane-departure me-1"></i>Visitante</div>
+                        <div class="p-3 bg-white rounded-3 border ${visDup || mismo ? 'border-danger' : 'border-light-subtle'}">
+                            <div class="fs-9 fw-bold text-uppercase text-secondary mb-2"><i class="fa-solid fa-plane-departure me-1"></i>Visitante</div>
                             <div class="row g-2">
                                 <div class="col-5">
                                     <select class="form-select form-select-sm fs-9" onchange="onStdGrupo(${idx}, 'visitante', this.value)">

@@ -247,7 +247,7 @@
                         {% endif %}
                     </div>
                     
-                    <div class="card border-0 bg-light p-3.5 mb-4 rounded-3 border-start border-primary border-4 shadow-2xs">
+                    <div class="card border-0 bg-light p-4 mb-4 rounded-3 border-start border-primary border-4 shadow-2xs">
                         <h6 class="fw-bold mb-2 text-dark d-flex align-items-center">
                             <i class="fa-solid fa-shield-halved me-2 text-primary"></i>
                             Tratamiento de Datos Personales (LOPDP)
@@ -656,14 +656,14 @@ function validarEdadYDorsalesEnVivo() {
             if (op.edad_maxima && calc.edad > op.edad_maxima) {
                 edadValida = false;
                 fbEdad.className = 'mt-3 small fw-semibold alert alert-danger py-2 px-3 mb-0';
-                fbEdad.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1.5"></i>El jugador tiene <strong>${calc.edad} años</strong> y supera el límite de <strong>${op.edad_maxima} años</strong> para ${op.categoria_nombre}.`;
+                fbEdad.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i>El jugador tiene <strong>${calc.edad} años</strong> y supera el límite de <strong>${op.edad_maxima} años</strong> para ${op.categoria_nombre}.`;
             } else if (op.anio_nacimiento_min && calc.anio < op.anio_nacimiento_min) {
                 edadValida = false;
                 fbEdad.className = 'mt-3 small fw-semibold alert alert-danger py-2 px-3 mb-0';
-                fbEdad.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-1.5"></i>Nacido en <strong>${calc.anio}</strong>: para ${op.categoria_nombre} solo se permiten nacidos desde <strong>${op.anio_nacimiento_min}</strong>.`;
+                fbEdad.innerHTML = `<i class="fa-solid fa-triangle-exclamation me-2"></i>Nacido en <strong>${calc.anio}</strong>: para ${op.categoria_nombre} solo se permiten nacidos desde <strong>${op.anio_nacimiento_min}</strong>.`;
             } else {
                 fbEdad.className = 'mt-3 small fw-semibold alert alert-success py-2 px-3 mb-0';
-                fbEdad.innerHTML = `<i class="fa-solid fa-circle-check me-1.5"></i>Edad calculada: <strong>${calc.edad} años</strong> — Apto para <strong>${op.categoria_nombre}</strong>.`;
+                fbEdad.innerHTML = `<i class="fa-solid fa-circle-check me-2"></i>Edad calculada: <strong>${calc.edad} años</strong> — Apto para <strong>${op.categoria_nombre}</strong>.`;
             }
         } else {
             fbEdad.classList.add('d-none');

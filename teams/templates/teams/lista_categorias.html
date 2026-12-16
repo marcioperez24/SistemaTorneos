@@ -35,11 +35,11 @@
                             <h5 class="fw-bold text-dark mb-1">{{ cat.nombre }}</h5>
                             <div class="mb-3">
                                 {% if cat.edad_maxima %}
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1">
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1">
                                         <i class="fa-solid fa-cake-candles me-1"></i>Límite: máx. {{ cat.edad_maxima }} años
                                     </span>
                                 {% elif cat.anio_nacimiento_min %}
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1">
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-1">
                                         Nacidos desde {{ cat.anio_nacimiento_min }}
                                     </span>
                                 {% else %}
