@@ -401,11 +401,11 @@
 
                         <div class="pt-2 border-top border-light-subtle">
                             <small class="text-muted fw-bold text-uppercase d-block mb-2" style="font-size: 0.72rem;">
-                                <i class="fa-solid fa-layer-group me-1 text-primary"></i>Plantilla por Categoría:
+                                <i class="fa-solid fa-users-gear me-1 text-primary"></i>Ver Plantilla, Alineación y Carnets:
                             </small>
                             <div class="d-flex flex-wrap gap-2">
                                 {% for eq_cat in ac.equipos %}
-                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2" style="font-size: 0.78rem;" data-bs-toggle="modal" data-bs-target="#modalEquipo{{ eq_cat.id }}">
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2" style="font-size: 0.78rem;" data-bs-toggle="modal" data-bs-target="#modalGestionEquipo{{ eq_cat.id }}">
                                         <span>{{ eq_cat.categoria.nombre|default:"General" }}</span>
                                         <span class="badge bg-primary text-white rounded-pill">{{ eq_cat.jugadores.all|length }}</span>
                                     </button>
@@ -521,7 +521,11 @@
                     </div>
                 </div> <!-- /card -->
             </div> <!-- /col -->
+            {% endfor %}
+        </div> <!-- /row -->
 
+        <!-- Modales XL de Gestión (Plantilla, Alineación Táctica y Estado de Cuenta) para TODOS los equipos y categorías -->
+        {% for equipo in equipos %}
             <!-- Modal XL de Gestión para {{ equipo.nombre }} -->
             <div class="modal fade" id="modalGestionEquipo{{ equipo.id }}" tabindex="-1" aria-labelledby="modalGestionEquipoLabel{{ equipo.id }}" aria-hidden="true">
                 <div class="modal-dialog modal-fullscreen-lg-down modal-xl modal-dialog-centered modal-dialog-scrollable modal-club-responsive">
@@ -1063,7 +1067,6 @@
                 </div> <!-- /modal-dialog -->
             </div> <!-- /modalGestionEquipo -->
         {% endfor %}
-    </div> <!-- /row -->
     {% endif %}
 </div>
 
