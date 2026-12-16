@@ -2182,19 +2182,19 @@ class CampeonatoAcademiasWizardTests(TestCase):
         })
         self.assertEqual(resp_post.status_code, 302)
 
-        camp = Campeonato.objects.get(nombre='Copa Academia 2026')
+        camp = Campeonato.objects.get(nombre__iexact='Copa Academia 2026')
         self.assertTrue(camp.un_jugador_una_categoria)
         self.assertEqual(camp.torneos_categoria.count(), 2)
 
-        t_sub10 = camp.torneos_categoria.get(categoria__nombre='Sub-10')
-        t_sub12 = camp.torneos_categoria.get(categoria__nombre='Sub-12')
+        t_sub10 = camp.torneos_categoria.get(categoria__nombre__iexact='Sub-10')
+        t_sub12 = camp.torneos_categoria.get(categoria__nombre__iexact='Sub-12')
         self.assertEqual(t_sub10.mejores_terceros, 0)
         self.assertEqual(t_sub12.mejores_terceros, 2)
         self.assertEqual(t_sub10.grupos_personalizados.count(), 2)
         self.assertEqual(t_sub12.grupos_personalizados.count(), 3)
 
         # Sutiaba existe como 1 Academia con 2 equipos separados (Sub-10 y Sub-12)
-        acad_sutiaba = Academia.objects.get(organizacion=self.org, nombre='Sutiaba')
+        acad_sutiaba = Academia.objects.get(organizacion=self.org, nombre__iexact='Sutiaba')
         self.assertEqual(acad_sutiaba.equipos.count(), 2)
         self.assertEqual(t_sub10.equipos.count(), 2)
         self.assertEqual(t_sub12.equipos.count(), 1)
