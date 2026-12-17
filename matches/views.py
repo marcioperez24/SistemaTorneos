@@ -1354,9 +1354,45 @@ def eliminar_torneo(request, torneo_id):
         
     torneo = get_object_or_404(Torneo, id=torneo_id)
     if request.method == 'POST':
+        eliminar_equipos = request.POST.get('eliminar_equipos') == '1'
         nombre = torneo.nombre
-        torneo.delete()
-        messages.warning(request, f"El torneo/liga '{nombre}' ha sido eliminado permanentemente.")
+        org = torneo.organizacion
+
+        equipos_ids = list(torneo.equipos.values_list('id', flat=True)) if eliminar_equipos else []
+        academias_ids = list(
+            torneo.equipos.exclude(academia__isnull=True).values_list('academia_id', flat=True).distinct()
+        ) if eliminar_equipos else []
+
+        with transaction.atomic():
+            torneo.delete()
+            eq_eliminados = 0
+            if eliminar_equipos and equipos_ids:
+                eq_huerfanos = Equipo.objects.filter(
+                    id__in=equipos_ids,
+                    organizacion=org,
+                    torneos__isnull=True
+                )
+                eq_eliminados = eq_huerfanos.count()
+                eq_huerfanos.delete()
+
+                if academias_ids:
+                    from teams.models import Academia
+                    Academia.objects.filter(
+                        id__in=academias_ids,
+                        organizacion=org,
+                        equipos__isnull=True
+                    ).delete()
+
+        if eliminar_equipos:
+            messages.warning(
+                request,
+                f"El torneo/liga '{nombre}' fue eliminado junto con {eq_eliminados} equipo(s) exclusivos."
+            )
+        else:
+            messages.warning(
+                request,
+                f"El torneo/liga '{nombre}' ha sido eliminado. Los equipos se conservaron para futuros torneos."
+            )
         return redirect('gestion_torneos')
     return redirect('gestion_torneos')
 

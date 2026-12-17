@@ -20,6 +20,8 @@ urlpatterns = [
     path('equipo/<int:equipo_id>/editar/', views.editar_equipo, name='editar_equipo'),
     path('equipo/<int:equipo_id>/invitar/', views.generar_invitacion, name='generar_invitacion'),
     path('academia/<int:academia_id>/invitar/', views.generar_invitacion_academia, name='generar_invitacion_academia'),
+    path('academia/<int:academia_id>/eliminar/', views.eliminar_academia_completa, name='eliminar_academia_completa'),
+    path('equipos/eliminar-masivo/', views.eliminar_equipos_masivo, name='eliminar_equipos_masivo'),
     
     # Registro de Jugador via Token
     path('invitacion/<uuid:token>/', views.registro_jugador, name='registro_jugador'),

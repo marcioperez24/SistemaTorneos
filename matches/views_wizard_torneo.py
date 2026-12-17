@@ -528,7 +528,49 @@ def eliminar_campeonato(request, campeonato_id):
 
     campeonato = get_object_or_404(Campeonato, id=campeonato_id, organizacion=request.organizacion)
     if request.method == 'POST':
+        eliminar_equipos = request.POST.get('eliminar_equipos') == '1'
         nombre = campeonato.nombre
-        campeonato.delete()
-        messages.success(request, f"Campeonato '{nombre}' y sus categorías fueron eliminados.")
+
+        equipos_ids = set()
+        academias_ids = set()
+        if eliminar_equipos:
+            for t_cat in campeonato.torneos_categoria.all().prefetch_related('equipos'):
+                for eq in t_cat.equipos.all():
+                    equipos_ids.add(eq.id)
+                    if eq.academia_id:
+                        academias_ids.add(eq.academia_id)
+
+        with transaction.atomic():
+            campeonato.delete()
+            eq_eliminados = 0
+            acad_eliminadas = 0
+            if eliminar_equipos and equipos_ids:
+                # Eliminar solo equipos que ya no pertenecen a ningún otro torneo activo
+                eq_huerfanos = Equipo.objects.filter(
+                    id__in=equipos_ids,
+                    organizacion=request.organizacion,
+                    torneos__isnull=True
+                )
+                eq_eliminados = eq_huerfanos.count()
+                eq_huerfanos.delete()
+
+                if academias_ids:
+                    ac_huerfanas = Academia.objects.filter(
+                        id__in=academias_ids,
+                        organizacion=request.organizacion,
+                        equipos__isnull=True
+                    )
+                    acad_eliminadas = ac_huerfanas.count()
+                    ac_huerfanas.delete()
+
+        if eliminar_equipos:
+            messages.warning(
+                request,
+                f"Campeonato '{nombre}' eliminado junto con {acad_eliminadas} academia(s) y {eq_eliminados} plantel(es) exclusivos."
+            )
+        else:
+            messages.success(
+                request,
+                f"Campeonato '{nombre}' eliminado. Los equipos y academias se conservaron para reutilizarlos en futuros torneos."
+            )
     return redirect('gestion_torneos')

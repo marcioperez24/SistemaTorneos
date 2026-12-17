@@ -2356,6 +2356,58 @@ class SeparacionUsuariosYPinTests(TestCase):
         self.assertEqual(resp_rev.status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
 
+    def test_eliminar_campeonato_con_o_sin_equipos_y_borrado_masivo(self):
+        from django.urls import reverse
+        from matches.models import Campeonato
+        from teams.models import Academia
+
+        self.client.force_login(self.admin)
+        session = self.client.session
+        session['current_organizacion_id'] = self.org.id
+        session.save()
+
+        cat = Categoria.objects.create(organizacion=self.org, nombre="Sub-10 Del")
+        camp1 = Campeonato.objects.create(organizacion=self.org, nombre="Copa Conservar")
+        t1 = Torneo.objects.create(organizacion=self.org, campeonato=camp1, nombre="Copa Conservar - Sub-10", tipo='liga', categoria=cat)
+        acad1 = Academia.objects.create(organizacion=self.org, nombre="Arsenal Del", dirigente=self.admin)
+        eq1 = Equipo.objects.create(organizacion=self.org, academia=acad1, nombre="Arsenal Del", categoria=cat, dirigente=self.admin)
+        t1.equipos.add(eq1)
+
+        # 1. Eliminar campeonato SIN marcar eliminar_equipos -> conserva Academia y Equipo
+        resp1 = self.client.post(reverse('eliminar_campeonato', args=[camp1.id]), {'eliminar_equipos': '0'})
+        self.assertEqual(resp1.status_code, 302)
+        self.assertFalse(Campeonato.objects.filter(id=camp1.id).exists())
+        self.assertTrue(Academia.objects.filter(id=acad1.id).exists())
+        self.assertTrue(Equipo.objects.filter(id=eq1.id).exists())
+
+        # Aparece en el asistente listo para reutilizar
+        resp_wiz = self.client.get(reverse('crear_torneo_wizard'))
+        self.assertEqual(resp_wiz.status_code, 200)
+        self.assertIn('ARSENAL DEL', resp_wiz.content.decode('utf-8').upper())
+
+        # 2. Eliminar campeonato CON eliminar_equipos=1 -> borra también Academia y Equipo exclusivos
+        camp2 = Campeonato.objects.create(organizacion=self.org, nombre="Copa Borrar Todo")
+        t2 = Torneo.objects.create(organizacion=self.org, campeonato=camp2, nombre="Copa Borrar Todo - Sub-10", tipo='liga', categoria=cat)
+        t2.equipos.add(eq1)
+        resp2 = self.client.post(reverse('eliminar_campeonato', args=[camp2.id]), {'eliminar_equipos': '1'})
+        self.assertEqual(resp2.status_code, 302)
+        self.assertFalse(Campeonato.objects.filter(id=camp2.id).exists())
+        self.assertFalse(Equipo.objects.filter(id=eq1.id).exists())
+        self.assertFalse(Academia.objects.filter(id=acad1.id).exists())
+
+        # 3. Eliminación masiva desde Portal del Club
+        acad2 = Academia.objects.create(organizacion=self.org, nombre="Bayern Del", dirigente=self.admin)
+        eq2 = Equipo.objects.create(organizacion=self.org, academia=acad2, nombre="Bayern Del", categoria=cat, dirigente=self.admin)
+        eq_ind = Equipo.objects.create(organizacion=self.org, nombre="Club Suelto", categoria=cat, dirigente=self.admin)
+        resp_bulk = self.client.post(reverse('eliminar_equipos_masivo'), {
+            'academia_ids': [acad2.id],
+            'equipo_ids': [eq_ind.id],
+        })
+        self.assertEqual(resp_bulk.status_code, 302)
+        self.assertFalse(Academia.objects.filter(id=acad2.id).exists())
+        self.assertFalse(Equipo.objects.filter(id__in=[eq2.id, eq_ind.id]).exists())
+
+
 
 
 

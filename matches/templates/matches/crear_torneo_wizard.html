@@ -336,6 +336,23 @@
                     Agrega cada academia una sola vez (ej. <strong>Sutiaba</strong>) y marca en qué edades participa. El sistema creará sus equipos y pagos <strong>totalmente separados</strong> por categoría.
                 </p>
 
+                {% if academias %}
+                <!-- Academias existentes para reutilizar en 1 clic -->
+                <div class="p-3 mb-3 rounded-4 bg-primary bg-opacity-10 border border-primary-subtle">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <span class="fw-bold text-primary fs-8">
+                            <i class="fa-solid fa-clock-rotate-left me-1"></i>Academias ya registradas (clic para incluir sin volver a crearlas):
+                        </span>
+                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-semibold fs-9" onclick="agregarTodasAcademiasExistentes()">
+                            <i class="fa-solid fa-check-double me-1"></i>Incluir Todas ({{ academias|length }})
+                        </button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2" id="chipsAcademiasExistentes">
+                        <!-- Renderizado dinámicamente -->
+                    </div>
+                </div>
+                {% endif %}
+
                 <!-- Agregar nueva academia -->
                 <div class="row g-2 align-items-center mb-3 p-3 bg-light rounded-3 border">
                     <div class="col-md-6">
@@ -564,6 +581,45 @@ function renderConfigCategorias() {
     }).join('');
 }
 
+const ACADEMIAS_EXISTENTES = {{ academias_existentes_json|safe }};
+
+function renderChipsExistentes() {
+    const cont = document.getElementById('chipsAcademiasExistentes');
+    if (!cont) return;
+    cont.innerHTML = ACADEMIAS_EXISTENTES.map(ac => {
+        const yaEsta = academiasLista.some(a => a.nombre.toLowerCase() === ac.nombre.toLowerCase());
+        const cls = yaEsta ? 'btn-success text-white' : 'btn-white bg-white text-primary border border-primary-subtle';
+        const icon = yaEsta ? 'fa-check' : 'fa-plus';
+        return `
+            <button type="button" class="btn btn-sm ${cls} rounded-pill px-3 py-1 fw-semibold fs-9"
+                    onclick="agregarAcademiaExistente('${ac.nombre.replace(/'/g, "\\'")}')">
+                <i class="fa-solid ${icon} me-1"></i>${ac.nombre}
+            </button>
+        `;
+    }).join('');
+}
+
+function agregarAcademiaExistente(nombre) {
+    if (academiasLista.some(a => a.nombre.toLowerCase() === nombre.toLowerCase())) return;
+    academiasLista.push({
+        nombre: nombre,
+        categorias: categoriasSeleccionadas.map(c => c.nombre)
+    });
+    renderAcademias();
+}
+
+function agregarTodasAcademiasExistentes() {
+    ACADEMIAS_EXISTENTES.forEach(ac => {
+        if (!academiasLista.some(a => a.nombre.toLowerCase() === ac.nombre.toLowerCase())) {
+            academiasLista.push({
+                nombre: ac.nombre,
+                categorias: categoriasSeleccionadas.map(c => c.nombre)
+            });
+        }
+    });
+    renderAcademias();
+}
+
 function agregarAcademiaALista() {
     const inp = document.getElementById('inputNombreAcademia');
     const nombre = inp.value.trim();
@@ -595,6 +651,7 @@ function eliminarAcademia(aIdx) {
 }
 
 function renderAcademias() {
+    renderChipsExistentes();
     const cont = document.getElementById('listaAcademiasContainer');
     if (academiasLista.length === 0) {
         cont.innerHTML = `

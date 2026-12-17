@@ -95,14 +95,12 @@
                                 </div>
                                 <div class="card-footer bg-white border-top-0 pt-0 pb-3 px-3 d-flex gap-2">
                                     <a href="{% url 'detalle_campeonato' c.id %}" class="btn btn-sm btn-primary rounded-pill flex-grow-1 fw-semibold shadow-sm">
-                                        <i class="fa-solid fa-layer-group me-1.5"></i>Abrir Campeonato
+                                        <i class="fa-solid fa-layer-group me-1"></i>Abrir Campeonato
                                     </a>
-                                    <form method="POST" action="{% url 'eliminar_campeonato' c.id %}" data-confirm="¿Eliminar el campeonato {{ c.nombre }} y todas sus categorías?" class="m-0">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="Eliminar campeonato">
-                                            <i class="fa-solid fa-trash-can fs-9"></i>
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" title="Eliminar campeonato"
+                                            onclick="abrirModalEliminarCompetencia('{% url 'eliminar_campeonato' c.id %}', '{{ c.nombre|escapejs }}', 'campeonato')">
+                                        <i class="fa-solid fa-trash-can fs-9"></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -169,12 +167,10 @@
                                         <button type="button" class="btn btn-sm btn-outline-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px;" title="Editar Precios y Reglas" data-bs-toggle="modal" data-bs-target="#modalEditarTorneo{{ t.id }}">
                                             <i class="fa-solid fa-sliders fs-9"></i>
                                         </button>
-                                        <form method="POST" action="{% url 'eliminar_torneo' t.id %}" data-confirm="¿Eliminar el torneo {{ t.nombre }}?" class="m-0">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px;" title="Eliminar">
-                                                <i class="fa-solid fa-trash-can fs-9"></i>
-                                            </button>
-                                        </form>
+                                        <button type="button" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px;" title="Eliminar"
+                                                onclick="abrirModalEliminarCompetencia('{% url 'eliminar_torneo' t.id %}', '{{ t.nombre|escapejs }}', 'torneo')">
+                                            <i class="fa-solid fa-trash-can fs-9"></i>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -538,5 +534,56 @@
         }
         {% endif %}
     });
+
+    function abrirModalEliminarCompetencia(actionUrl, nombre, tipo) {
+        const form = document.getElementById('formEliminarCompetencia');
+        const label = document.getElementById('txtNombreEliminarComp');
+        const chk = document.getElementById('chkEliminarEquiposComp');
+        form.action = actionUrl;
+        label.textContent = (tipo === 'campeonato' ? 'el campeonato ' : 'el torneo ') + '"' + nombre + '"';
+        if (chk) chk.checked = false;
+        const modal = new bootstrap.Modal(document.getElementById('modalEliminarCompetencia'));
+        modal.show();
+    }
 </script>
+
+<!-- Modal Confirmar Eliminación de Torneo / Campeonato con Opción de Equipos -->
+<div class="modal fade" id="modalEliminarCompetencia" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-danger text-white rounded-top-4 py-3">
+                <h5 class="modal-title fw-bold">
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i>Confirmar Eliminación
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formEliminarCompetencia">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <p class="mb-3 text-dark">
+                        ¿Estás seguro de que deseas eliminar permanentemente <strong id="txtNombreEliminarComp"></strong>?
+                    </p>
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" name="eliminar_equipos" value="1" id="chkEliminarEquiposComp">
+                            <label class="form-check-label fw-bold text-danger" for="chkEliminarEquiposComp">
+                                Eliminar también los equipos y academias involucrados
+                            </label>
+                        </div>
+                        <small class="text-muted d-block mt-2">
+                            <i class="fa-solid fa-circle-info me-1 text-primary"></i>
+                            Si lo dejas <strong>desactivado</strong>, los equipos se conservarán y te aparecerán listos para seleccionar en el próximo torneo. Si lo <strong>activas</strong>, solo se borrarán los equipos que no participen en ningún otro torneo activo.
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light rounded-bottom-4 px-4 py-3">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                        <i class="fa-solid fa-trash-can me-1"></i>Eliminar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 {% endblock %}

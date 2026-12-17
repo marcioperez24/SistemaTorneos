@@ -410,6 +410,64 @@ def generar_invitacion_academia(request, academia_id):
     return redirect('club_portal')
 
 
+@login_required
+def eliminar_academia_completa(request, academia_id):
+    """Elimina una Academia completa junto con todos sus planteles por categoría."""
+    if not (request.user.is_superuser or request.user.role in ['superadmin', 'comision']):
+        messages.error(request, "No tienes autorización para eliminar academias.")
+        return redirect('club_portal')
+
+    from .models import Academia
+    academia = get_object_or_404(Academia, id=academia_id, organizacion=request.organizacion)
+    if request.method == 'POST':
+        nombre = academia.nombre
+        with transaction.atomic():
+            num_eq = academia.equipos.count()
+            academia.equipos.all().delete()
+            academia.delete()
+        messages.warning(request, f"Academia '{nombre}' y sus {num_eq} plantel(es) fueron eliminados permanentemente.")
+    return redirect('club_portal')
+
+
+@login_required
+def eliminar_equipos_masivo(request):
+    """Elimina uno o varios equipos independientes y/o academias completas seleccionadas."""
+    if not (request.user.is_superuser or request.user.role in ['superadmin', 'comision']):
+        messages.error(request, "No tienes autorización para eliminar equipos o academias.")
+        return redirect('club_portal')
+
+    if request.method == 'POST':
+        from .models import Academia
+        academia_ids = [int(x) for x in request.POST.getlist('academia_ids') if str(x).isdigit()]
+        equipo_ids = [int(x) for x in request.POST.getlist('equipo_ids') if str(x).isdigit()]
+
+        if not academia_ids and not equipo_ids:
+            messages.info(request, "No seleccionaste ningún equipo o academia para eliminar.")
+            return redirect('club_portal')
+
+        acad_count = 0
+        eq_count = 0
+        with transaction.atomic():
+            if academia_ids:
+                acads = Academia.objects.filter(id__in=academia_ids, organizacion=request.organizacion)
+                for ac in acads:
+                    eq_count += ac.equipos.count()
+                    ac.equipos.all().delete()
+                    ac.delete()
+                    acad_count += 1
+
+            if equipo_ids:
+                eqs = Equipo.objects.filter(id__in=equipo_ids, organizacion=request.organizacion)
+                eq_count += eqs.count()
+                eqs.delete()
+
+        messages.warning(
+            request,
+            f"Eliminación completada: {acad_count} academia(s) y {eq_count} equipo(s) eliminados."
+        )
+    return redirect('club_portal')
+
+
 def _validar_edad_categoria(fecha_nacimiento, categoria):
     """
     Valida que la fecha de nacimiento cumpla el límite de edad configurado en la categoría

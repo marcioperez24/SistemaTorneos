@@ -349,16 +349,51 @@
             </div>
         </div>
     {% else %}
+        {% if request.user.is_superuser or request.user.role in 'superadmin,comision' %}
+        <!-- Barra de Selección Múltiple y Eliminación Masiva -->
+        <form method="POST" action="{% url 'eliminar_equipos_masivo' %}" id="formEliminarEquiposMasivo" class="mb-3">
+            {% csrf_token %}
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white border rounded-4 px-3 py-2 shadow-sm">
+                <div class="form-check mb-0 d-flex align-items-center gap-2">
+                    <input class="form-check-input m-0" type="checkbox" id="chkSeleccionarTodosEquipos" onchange="toggleTodosEquiposPortal(this.checked)" style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
+                    <label class="form-check-label fw-semibold text-secondary small" for="chkSeleccionarTodosEquipos" style="cursor: pointer;">
+                        Seleccionar todos (<span id="contadorEquiposSel">0</span> seleccionados)
+                    </label>
+                </div>
+                <button type="submit" id="btnEliminarMasivoEquipos" class="btn btn-sm btn-danger rounded-pill px-3 py-2 fw-bold d-none"
+                        onclick="return confirm('¿Estás seguro de eliminar permanentemente todos los equipos y academias seleccionados junto con sus plantillas?');">
+                    <i class="fa-solid fa-trash-can me-1"></i>Eliminar Seleccionados (<span id="contadorBtnEliminar">0</span>)
+                </button>
+            </div>
+            <div id="hiddenInputsEliminarMasivo"></div>
+        </form>
+        {% endif %}
+
         <!-- Rejilla de Tarjetas (Cards) de Academias Unificadas y Equipos -->
         <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-4 mb-5">
             {% for ac in academias_agrupadas %}
             <div class="col">
                 <div class="card team-card h-100 position-relative overflow-hidden border-primary-subtle">
                     <div class="team-card-banner px-3 px-sm-4 py-4">
-                        <div class="d-flex justify-content-center mb-3">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                            {% if request.user.is_superuser or request.user.role in 'superadmin,comision' %}
+                            <input type="checkbox" class="form-check-input m-0 chk-item-portal" data-kind="academia" value="{{ ac.academia.id }}" onchange="actualizarContadorPortal()" title="Seleccionar academia para eliminar" style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
+                            {% else %}
+                            <span></span>
+                            {% endif %}
                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 fw-bold" style="font-size: 0.72rem;">
                                 <i class="fa-solid fa-graduation-cap me-1"></i>Academia &bull; {{ ac.equipos|length }} Categoría{{ ac.equipos|length|pluralize:"s" }}
                             </span>
+                            {% if request.user.is_superuser or request.user.role in 'superadmin,comision' %}
+                            <form method="POST" action="{% url 'eliminar_academia_completa' ac.academia.id %}" class="m-0" onsubmit="return confirm('¿Eliminar permanentemente la academia {{ ac.academia.nombre|escapejs }} y todas sus categorías?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 30px; height: 30px;" title="Eliminar academia completa">
+                                    <i class="fa-solid fa-trash-can" style="font-size: 0.75rem;"></i>
+                                </button>
+                            </form>
+                            {% else %}
+                            <span></span>
+                            {% endif %}
                         </div>
                         <div class="team-logo-box mb-3">
                             {% if ac.academia.logo %}
@@ -421,7 +456,19 @@
             <div class="col">
                 <div class="card team-card h-100 position-relative overflow-hidden">
                     <!-- Banner Superior de la Card con Logo -->
-                    <div class="team-card-banner">
+                    <div class="team-card-banner px-3 px-sm-4 py-4">
+                        {% if request.user.is_superuser or request.user.role in 'superadmin,comision' %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <input type="checkbox" class="form-check-input m-0 chk-item-portal" data-kind="equipo" value="{{ equipo.id }}" onchange="actualizarContadorPortal()" title="Seleccionar equipo para eliminar" style="cursor: pointer; width: 1.15rem; height: 1.15rem;">
+                            <form method="POST" action="{% url 'eliminar_equipos_masivo' %}" class="m-0" onsubmit="return confirm('¿Eliminar permanentemente el equipo {{ equipo.nombre|escapejs }}?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="equipo_ids" value="{{ equipo.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 30px; height: 30px;" title="Eliminar equipo completo">
+                                    <i class="fa-solid fa-trash-can" style="font-size: 0.75rem;"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
                         <div class="team-logo-box">
                             {% if equipo.logo %}
                                 <img src="{{ equipo.logo.url }}" alt="{{ equipo.nombre }}" class="shadow-sm" loading="lazy" decoding="async">
@@ -1651,4 +1698,39 @@
     </div>
 </div>
 
+<script>
+function toggleTodosEquiposPortal(checked) {
+    document.querySelectorAll('.chk-item-portal').forEach(chk => {
+        chk.checked = checked;
+    });
+    actualizarContadorPortal();
+}
+
+function actualizarContadorPortal() {
+    const chks = Array.from(document.querySelectorAll('.chk-item-portal:checked'));
+    const total = chks.length;
+    const cnt = document.getElementById('contadorEquiposSel');
+    const cntBtn = document.getElementById('contadorBtnEliminar');
+    const btn = document.getElementById('btnEliminarMasivoEquipos');
+    const hiddenCont = document.getElementById('hiddenInputsEliminarMasivo');
+    const master = document.getElementById('chkSeleccionarTodosEquipos');
+    const allCount = document.querySelectorAll('.chk-item-portal').length;
+
+    if (cnt) cnt.textContent = total;
+    if (cntBtn) cntBtn.textContent = total;
+    if (btn) btn.classList.toggle('d-none', total === 0);
+    if (master) master.checked = (allCount > 0 && total === allCount);
+
+    if (hiddenCont) {
+        hiddenCont.innerHTML = '';
+        chks.forEach(c => {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = c.dataset.kind === 'academia' ? 'academia_ids' : 'equipo_ids';
+            inp.value = c.value;
+            hiddenCont.appendChild(inp);
+        });
+    }
+}
+</script>
 {% endblock %}
